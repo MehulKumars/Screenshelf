@@ -43,7 +43,10 @@ export class Searcher {
 
     const filters: string[] = [];
     const filterParams: Param[] = [];
-    if (q.date) (filters.push("s.taken_at >= ? AND s.taken_at < ?"), filterParams.push(q.date.from, q.date.to));
+    if (q.date) {
+      filters.push("s.taken_at >= ? AND s.taken_at < ?");
+      filterParams.push(q.date.from, q.date.to);
+    }
     if (q.hasLink) filters.push("s.has_link = 1");
     if (q.favourite) filters.push("s.favourite = 1");
     const where = filters.length ? "WHERE " + filters.join(" AND ") : "";

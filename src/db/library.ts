@@ -200,11 +200,23 @@ export class Library {
   async list(filter: ListFilter = {}, limit = 90, after?: Cursor): Promise<Shot[]> {
     const where: string[] = [];
     const params: Param[] = [];
-    if (filter.category) (where.push("s.category = ?", "s.status = 1"), params.push(filter.category));
+    if (filter.category) {
+      where.push("s.category = ?", "s.status = 1");
+      params.push(filter.category);
+    }
     if (filter.favourite) where.push("s.favourite = 1");
-    if (filter.collectionId) (where.push("s.id IN (SELECT shot_id FROM collection_shots WHERE collection_id = ?)"), params.push(filter.collectionId));
-    if (filter.tag) (where.push("s.id IN (SELECT shot_id FROM shot_tags WHERE tag = ? AND origin >= 0)"), params.push(filter.tag));
-    if (after) (where.push("(s.taken_at, s.id) < (?, ?)"), params.push(after.takenAt, after.id));
+    if (filter.collectionId) {
+      where.push("s.id IN (SELECT shot_id FROM collection_shots WHERE collection_id = ?)");
+      params.push(filter.collectionId);
+    }
+    if (filter.tag) {
+      where.push("s.id IN (SELECT shot_id FROM shot_tags WHERE tag = ? AND origin >= 0)");
+      params.push(filter.tag);
+    }
+    if (after) {
+      where.push("(s.taken_at, s.id) < (?, ?)");
+      params.push(after.takenAt, after.id);
+    }
     const rows = await this.db.all<ShotRow>(
       `SELECT ${SHOT_COLUMNS} FROM shots s ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY s.taken_at DESC, s.id DESC LIMIT ?`,
       ...params, limit,
