@@ -1,0 +1,139 @@
+import XCTest
+
+/// Uses the finished app the way a person would. Results and pictures go to the folder named by SHOTS.
+final class TryTests: XCTestCase {
+  private let app = XCUIApplication(bundleIdentifier: "com.mehulkumars.screenshelf")
+  private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  private let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHOTS"] ?? NSTemporaryDirectory())
+  private var taken = 0
+  private var report = ""
+
+  private struct Failed: Error, CustomStringConvertible { let description: String }
+
+  private func note(_ line: String) {
+    report += line + "\n"
+    try? report.write(to: out.appendingPathComponent("results.txt"), atomically: true, encoding: .utf8)
+  }
+
+  private func picture(_ name: String) {
+    taken += 1
+    let file = out.appendingPathComponent(String(format: "%02d-%@.png", taken, name))
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
+  }
+
+  @discardableResult
+  private func step(_ name: String, _ job: () throws -> String?) -> Bool {
+    let start = Date()
+    do {
+      let extra = try job()
+      note("ok    \(name) (\(String(format: "%.1f", Date().timeIntervalSince(start)))s)\(extra.map { ": " + $0 } ?? "")")
+      return true
+    } catch {
+      picture("failed")
+      note("FAIL  \(name): \(error)\n      On screen: \(words().prefix(30).joined(separator: " / ").prefix(900))")
+      return false
+    }
+  }
+
+  private func words() -> [String] {
+    guard let tree = try? app.snapshot() else { return ["nothing: the app is not running"] }
+    var found: [String] = []
+    func walk(_ e: XCUIElementSnapshot) {
+      if !e.label.isEmpty, found.last != e.label { found.append(e.label) }
+      e.children.forEach(walk)
+    }
+    walk(tree)
+    return found
+  }
+
+  private func find(_ format: String, _ text: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label \(format) %@", text)).firstMatch
+  }
+
+  @discardableResult
+  private func wait(_ text: String, exactly: Bool = false, for seconds: TimeInterval = 20) throws -> XCUIElement {
+    let e = find(exactly ? "==" : "CONTAINS[c]", text)
+    guard e.waitForExistence(timeout: seconds) else { throw Failed(description: "did not see \"\(text)\"") }
+    return e
+  }
+
+  private func search(_ text: String, expect: String) throws {
+    let clear = find("==", "Clear")
+    if clear.exists { clear.tap() }
+    try wait("Search your screenshots", exactly: true).tap()
+    app.typeText(text)
+    try wait(expect, for: 15)
+  }
+
+  func testTheApp() {
+    continueAfterFailure = true
+    app.launch()
+
+    guard step("opens to the welcome screen", {
+      try wait("Allow photo access", exactly: true, for: 60)
+      sleep(2)
+      picture("welcome")
+      return nil
+    }) else { return XCTFail("The app did not open") }
+
+    let read = step("finds and reads all 30 screenshots") {
+      try wait("Allow photo access", exactly: true).tap()
+      let allow = phone.buttons["Allow Full Access"]
+      if allow.waitForExistence(timeout: 4) { allow.tap() }
+      let start = Date()
+      try wait("30 screenshots", exactly: true, for: 600)
+      sleep(1)
+      picture("wall")
+      return String(format: "about %.0f ms each on this simulator", Date().timeIntervalSince(start) * 1000 / 30)
+    }
+    guard read else { return XCTFail("It did not read the screenshots") }
+
+    for (text, expected) in [
+      ("shoes", "Court Low Sneakers"), ("paisa", "Sharma Medical"), ("sneekers", "Showing sneakers"), ("flight", "Boarding pass"),
+      ("blood report", "Complete blood count"), ("wifi password", ", private"), ("zebra", "No match"),
+    ] {
+      step("search: \(text)") {
+        try search(text, expect: expected)
+        if text == "shoes" { sleep(1); picture("search") }
+        return nil
+      }
+    }
+
+    step("opens a screenshot and finds the address on it") {
+      try search("electricity", expect: "Matched:")
+      try wait("Matched:").tap()
+      try wait("Copy text", exactly: true)
+      sleep(1)
+      picture("viewer")
+      try wait(". Details").tap()
+      try wait("help@yamunapower")
+      sleep(1)
+      picture("details")
+      return nil
+    }
+
+    step("closes back to the library") {
+      app.swipeDown(velocity: .fast)
+      sleep(1)
+      let close = find("==", "Close")
+      if close.exists, close.isHittable { close.tap() }
+      sleep(1)
+      let leave = find("==", "Close search")
+      if leave.exists { leave.tap() }
+      try wait("Shelf", exactly: true).tap()
+      sleep(1)
+      picture("shelf")
+      return nil
+    }
+
+    step("keeps its library after a restart") {
+      app.terminate()
+      app.launch()
+      try wait("30 screenshots", exactly: true, for: 40)
+      picture("restart")
+      return nil
+    }
+
+    if report.contains("FAIL") { XCTFail("Some steps failed") }
+  }
+}

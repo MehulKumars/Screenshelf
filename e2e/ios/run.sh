@@ -1,0 +1,43 @@
+#!/bin/bash
+# Tries the finished app on an iPhone simulator. Usage: e2e/ios/run.sh Screenshelf.app
+set -euo pipefail
+app=$1
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+id=com.mehulkumars.screenshelf
+export TEST_RUNNER_SHOTS="$PWD/ios-shots"
+mkdir -p "$TEST_RUNNER_SHOTS"
+
+phone=$(xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+by = json.load(sys.stdin)["devices"]
+new = max((r for r in by if "iOS" in r and any("iPhone" in d["name"] for d in by[r])), key=lambda r: [int(n) for n in re.findall(r"\d+", r)])
+phones = [d for d in by[new] if "iPhone" in d["name"]]
+pick = next((d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])), phones[0])
+print(pick["name"], new.split(".")[-1], file=sys.stderr)
+print(pick["udid"])')
+xcrun simctl boot "$phone"
+xcrun simctl bootstatus "$phone" -b | tail -1
+
+python3 "$here/as_screenshots.py" "$here/../fixtures/images" "$work/photos"
+xcrun simctl addmedia "$phone" "$work"/photos/*.png
+xcrun simctl install "$phone" "$app"
+xcrun simctl privacy "$phone" grant photos "$id"
+
+ruby "$here/make_project.rb" "$work"
+status=0
+xcodebuild test -project "$work/Try.xcodeproj" -scheme Try -destination "id=$phone" -derivedDataPath "$work/build" > "$work/log.txt" 2>&1 || status=$?
+
+echo "---- results ----"
+cat "$TEST_RUNNER_SHOTS/results.txt" || true
+if [ $status -ne 0 ]; then
+  echo "---- test log ----"
+  grep -E "error:|Failed|crash|Restarting|failed" "$work/log.txt" | head -30 || tail -40 "$work/log.txt"
+  echo "---- app log ----"
+  xcrun simctl spawn "$phone" log show --last 20m --style compact --predicate 'process == "Screenshelf" AND (messageType == error OR messageType == fault OR subsystem CONTAINS "react" OR subsystem CONTAINS "expo")' 2>/dev/null | cut -c1-300 | head -80 || true
+  for f in $(ls -t ~/Library/Logs/DiagnosticReports/Screenshelf*.ips 2>/dev/null | head -1); do
+    echo "---- crash ----"
+    head -c 6000 "$f"
+  done
+fi
+exit $status

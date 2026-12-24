@@ -1,6 +1,6 @@
 import { dateFromFilename } from "@/core/apps";
 import { understand } from "@/core/understand";
-import type { RawAnalysis, Understanding } from "@/core/types";
+import type { RawAnalysis } from "@/core/types";
 import type { Library } from "@/db/library";
 
 export type PhotoAccess = "all" | "limited" | "none";
@@ -23,9 +23,11 @@ export interface IndexState {
   revision: number;
 }
 
-/** Read this many before saving. Small enough that little is lost if the app is closed. */
-const BATCH = 8;
+/** How many to line up at a time. New screenshots go to the front of the next line. */
+const QUEUE = 16;
 const PARALLEL = 2;
+
+type Waiting = Awaited<ReturnType<Library["nextWaiting"]>>[number];
 
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
@@ -39,6 +41,8 @@ export class Indexer {
   private stopRequested = false;
   private again = false;
   private current: Promise<void> | null = null;
+  private shownAt = 0;
+  private countedAt = 0;
 
   constructor(private readonly library: Library, private readonly source: Source, private readonly onIndexChanged: () => void = () => {}) {}
 
@@ -111,40 +115,47 @@ export class Indexer {
   }
 
   private async readWaiting(deadline: number) {
-    let sinceRefresh = 0;
-    while (!this.stopRequested && Date.now() < deadline) {
-      const batch = await this.library.nextWaiting(BATCH);
-      if (!batch.length) break;
+    const over = () => this.stopRequested || Date.now() >= deadline;
+    let read = 0;
+    while (!over()) {
+      const queue = await this.library.nextWaiting(QUEUE);
+      if (!queue.length) break;
       this.set({ running: true });
-      await this.library.startAttempt(batch.map((b) => b.id));
-
-      const done: { id: number; hash: string; result: Understanding }[] = [];
-      const queue = [...batch];
       const worker = async () => {
-        for (let shot = queue.shift(); shot; shot = queue.shift()) {
-          try {
-            const raw = await this.source.read(shot.assetId);
-            done.push({ id: shot.id, hash: raw.hash, result: understand({ raw, width: shot.width, height: shot.height, filename: shot.filename }) });
-          } catch (e) {
-            console.warn(`Could not read ${shot.assetId}:`, e instanceof Error ? e.message : e);
-            await this.library.markUnreadable(shot.id);
-          }
+        for (let shot = queue.shift(); shot && !over(); shot = queue.shift()) {
+          await this.readOne(shot);
+          read++;
+          await this.show();
           await pause(); // Let taps and scrolling through between pictures.
         }
       };
       await Promise.all(Array.from({ length: PARALLEL }, worker));
-      await this.library.saveRead(done);
-
-      // Redrawing the library after every batch would make scrolling stutter.
-      sinceRefresh += batch.length;
-      const p = await this.library.progress();
-      if (sinceRefresh >= Math.max(40, p.total / 25) || p.waiting === 0) {
-        sinceRefresh = 0;
-        await this.refresh();
-      } else {
-        this.set(p);
-      }
     }
-    if (sinceRefresh) await this.refresh();
+    if (read) await this.refresh();
+  }
+
+  /** Saved straight away, so nothing is lost if the app is closed, and a bank code is covered as soon as it is recognised. */
+  private async readOne(shot: Waiting) {
+    await this.library.startAttempt([shot.id]);
+    try {
+      const raw = await this.source.read(shot.assetId);
+      const result = understand({ raw, width: shot.width, height: shot.height, filename: shot.filename });
+      await this.library.saveRead([{ id: shot.id, hash: raw.hash, result }]);
+    } catch (e) {
+      console.warn(`Could not read ${shot.assetId}:`, e instanceof Error ? e.message : e);
+      await this.library.markUnreadable(shot.id);
+    }
+  }
+
+  /** The first result shows at once. After that, bigger libraries refresh less often, because each refresh reloads the list. */
+  private async show() {
+    const now = Date.now();
+    if (now - this.shownAt > 1200 + this.state.total * 0.4) {
+      this.shownAt = this.countedAt = now;
+      await this.refresh();
+    } else if (now - this.countedAt > 400) {
+      this.countedAt = now;
+      this.set(await this.library.progress());
+    }
   }
 }

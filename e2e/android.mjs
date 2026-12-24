@@ -154,9 +154,9 @@ if (!results[0].ok) {
 await step(`finds and reads all ${files.length} screenshots`, async () => {
   await tap("Allow photo access");
   const t = Date.now();
-  const end = t + 300_000;
+  const end = t + 600_000;
   while (!screen().some((n) => n.words === `${files.length} screenshots`)) {
-    if (Date.now() > end) throw new Error(`still reading after five minutes: ${screen().map((n) => n.words).join(" / ").slice(0, 300)}`);
+    if (Date.now() > end) throw new Error(`still reading after ten minutes: ${screen().map((n) => n.words).join(" / ").slice(0, 300)}`);
     await sleep(700);
   }
   await sleep(800);

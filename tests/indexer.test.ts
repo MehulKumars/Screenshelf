@@ -51,13 +51,27 @@ describe("indexer", () => {
   it("carries on where it stopped", async () => {
     const { source, reads } = fakePhone();
     const { indexer, library } = await setUp(source);
-    const off = indexer.subscribe(() => indexer.getState().ready >= 8 && indexer.stop());
+    const read = source.read;
+    source.read = (id) => {
+      if (reads.length === 8) indexer.stop();
+      return read(id);
+    };
     await indexer.sync();
-    off();
     const partway = reads.length;
-    expect(partway).toBeLessThan(30);
+    expect(partway).toBeLessThan(12);
+    expect(indexer.getState().ready).toBe(partway); // Everything read was also saved.
     await new Indexer(library, source).sync();
     expect(reads).toHaveLength(30);
+  });
+
+  it("shows the first result without waiting for the rest", async () => {
+    const { source, reads } = fakePhone();
+    const { indexer } = await setUp(source);
+    const seen: number[] = [];
+    const off = indexer.subscribe(() => indexer.getState().ready > 0 && seen.push(reads.length));
+    await indexer.sync();
+    off();
+    expect(seen[0]).toBeLessThanOrEqual(4);
   });
 
   it("skips a broken picture without holding up the rest", async () => {

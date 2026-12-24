@@ -1,5 +1,6 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ListFilter, Shot } from "@/db/library";
+import { keepSame } from "./keep-same";
 import type { Services } from "./services";
 
 export const ServicesContext = createContext<Services | null>(null);
@@ -64,7 +65,7 @@ export function useShots(filter: ListFilter): { shots: Shot[] | undefined } {
         if (shots.length < FIRST) return;
       }
       const shots = await library.list(f, ALL);
-      if (live) setState({ key, shots });
+      if (live) setState((old) => ({ key, shots: keepSame(old?.key === key ? old.shots : undefined, shots) }));
     })().catch(console.warn);
     return () => {
       live = false;
