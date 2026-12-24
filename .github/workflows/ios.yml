@@ -1,0 +1,48 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["modules/**", "app.config.ts", "package-lock.json", "plugins/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: xcodebuild -version
+      - name: Install native dependencies
+        working-directory: ios
+        run: pod install
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Screenshelf.xcworkspace -scheme Screenshelf -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            | tee build.log | grep -E "error:|warning: .*screenshot-reader|BUILD|\*\*" || (grep -n "error" build.log | head -50; exit 1)
+      - name: Package
+        run: |
+          cd ios/build/Build/Products/Release-iphonesimulator
+          zip -qr "$GITHUB_WORKSPACE/screenshelf-ios-simulator.zip" Screenshelf.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshelf-ios-simulator
+          path: screenshelf-ios-simulator.zip
+          if-no-files-found: error

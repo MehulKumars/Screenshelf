@@ -41,7 +41,7 @@ export class Searcher {
   async search(q: Query, limit = 200): Promise<SearchOutcome> {
     if (isEmptyQuery(q)) return { results: [], groups: [], corrected: [] };
 
-    const filters: string[] = [];
+    const filters = ["s.away_at IS NULL"];
     const filterParams: Param[] = [];
     if (q.date) {
       filters.push("s.taken_at >= ? AND s.taken_at < ?");
@@ -49,7 +49,7 @@ export class Searcher {
     }
     if (q.hasLink) filters.push("s.has_link = 1");
     if (q.favourite) filters.push("s.favourite = 1");
-    const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
+    const where = "WHERE " + filters.join(" AND ");
 
     if (!q.groups.length) {
       const rows = await this.db.all<ShotRow>(`SELECT ${SHOT_COLUMNS} FROM shots s ${where} ORDER BY s.taken_at DESC LIMIT ?`, ...filterParams, limit);

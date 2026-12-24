@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.screenshotreader'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.screenshotreader"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Bundled models: they ship inside the app, so nothing is ever downloaded.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'
+  implementation 'com.google.mlkit:image-labeling:17.0.9'
+}

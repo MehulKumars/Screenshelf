@@ -1,0 +1,66 @@
+import type { ExpoConfig } from "expo/config";
+
+/** The one place the app's name is set. */
+const NAME = "Screenshelf";
+/** Cannot be changed once the app is in a store. */
+const APP_ID = "com.mehulkumars.screenshelf";
+
+const config: ExpoConfig = {
+  name: NAME,
+  slug: "screenshelf",
+  scheme: "screenshelf",
+  version: "0.1.0",
+  orientation: "portrait",
+  userInterfaceStyle: "automatic",
+  icon: "./assets/icon.png",
+  backgroundColor: "#eef1f2",
+  android: {
+    package: APP_ID,
+    versionCode: 1,
+    allowBackup: false, // A backup would copy the library without the key that opens it.
+    adaptiveIcon: { foregroundImage: "./assets/icon-foreground.png", monochromeImage: "./assets/icon-mono.png", backgroundColor: "#0e5561" },
+    blockedPermissions: [
+      "android.permission.READ_MEDIA_VIDEO",
+      "android.permission.READ_MEDIA_AUDIO",
+      "android.permission.DETECT_SCREEN_CAPTURE",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+    ],
+  },
+  ios: {
+    bundleIdentifier: APP_ID,
+    buildNumber: "1",
+    supportsTablet: true,
+    infoPlist: { CFBundleAllowMixedLocalizations: true },
+  },
+  web: { output: "single", bundler: "metro" },
+  plugins: [
+    "expo-router",
+    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 120, backgroundColor: "#eef1f2", dark: { image: "./assets/splash.png", backgroundColor: "#172126" } }],
+    ["expo-sqlite", { useSQLCipher: true, enableFTS: true }],
+    [
+      "expo-media-library",
+      {
+        photosPermission: `${NAME} reads your screenshots on this phone so you can search them. They are never uploaded.`,
+        savePhotosPermission: `${NAME} saves screenshots back to your library when you take them out of the vault.`,
+        isAccessMediaLocationEnabled: false,
+        preventAutomaticLimitedAccessAlert: true,
+        granularPermissions: ["photo"],
+      },
+    ],
+    [
+      "expo-speech-recognition",
+      {
+        microphonePermission: `${NAME} listens only while you search by voice.`,
+        speechRecognitionPermission: `${NAME} turns what you say into a search.`,
+      },
+    ],
+    ["expo-local-authentication", { faceIDPermission: `${NAME} uses Face ID to unlock your screenshots.` }],
+    ["expo-secure-store", { configureAndroidBackup: false, faceIDPermission: false }],
+    "expo-background-task",
+    ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, useLegacyPackaging: false } }],
+    "./plugins/with-offline-release",
+  ],
+  experiments: { typedRoutes: true, reactCompiler: true },
+};
+
+export default config;

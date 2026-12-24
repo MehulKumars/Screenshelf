@@ -22,11 +22,13 @@ const MIGRATIONS: string[] = [
     favourite INTEGER NOT NULL DEFAULT 0,
     sensitive TEXT,
     has_link INTEGER NOT NULL DEFAULT 0,
-    hash TEXT NOT NULL DEFAULT ''
+    hash TEXT NOT NULL DEFAULT '',
+    -- when it disappeared from the phone; kept for a while in case it comes back
+    away_at INTEGER
   );
-  CREATE INDEX shots_by_time ON shots (taken_at DESC, id DESC);
-  CREATE INDEX shots_by_category ON shots (category, taken_at DESC, id DESC);
-  CREATE INDEX shots_waiting ON shots (taken_at DESC) WHERE status = 0;
+  CREATE INDEX shots_by_time ON shots (taken_at DESC, id DESC) WHERE away_at IS NULL;
+  CREATE INDEX shots_by_category ON shots (category, taken_at DESC, id DESC) WHERE away_at IS NULL;
+  CREATE INDEX shots_waiting ON shots (taken_at DESC) WHERE status = 0 AND away_at IS NULL;
 
   CREATE TABLE texts (
     shot_id INTEGER PRIMARY KEY REFERENCES shots (id) ON DELETE CASCADE,

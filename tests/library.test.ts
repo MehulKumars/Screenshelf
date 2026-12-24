@@ -13,8 +13,29 @@ describe("library", () => {
     const lib = new Library(await openTestDb());
     expect(await lib.addFound(found(250))).toBe(250);
     expect(await lib.addFound(found(251))).toBe(1);
-    expect(await lib.removeMissing(new Set(found(200).map((f) => f.assetId)))).toBe(51);
+    expect(await lib.hideMissing(new Set(found(200).map((f) => f.assetId)))).toBe(51);
     expect((await lib.progress()).total).toBe(200);
+  });
+
+  it("brings notes back when photo access returns, and forgets after a month", async () => {
+    const { library, searcher } = await sampleLibrary();
+    const all = await library.list();
+    const present = all.map((x) => ({ assetId: x.assetId, uri: x.uri, filename: "", width: 1, height: 1, takenAt: x.takenAt }));
+    await library.setNote(all[0]!.id, "ask about parking");
+    const day = 86_400_000;
+
+    await library.hideMissing(new Set(), 100 * day);
+    expect(await library.list()).toEqual([]);
+    expect(await library.categoryCounts()).toEqual([]);
+    expect((await searcher.search(parseQuery("parking", NOW))).results).toEqual([]);
+
+    await library.addFound(present);
+    expect((await library.detail(all[0]!.id))!.note).toBe("ask about parking");
+    expect((await searcher.search(parseQuery("parking", NOW))).results).toHaveLength(1);
+
+    await library.hideMissing(new Set(), 100 * day);
+    await library.hideMissing(new Set(), 131 * day);
+    expect((await library.db.first<{ n: number }>("SELECT count(*) n FROM shots"))!.n).toBe(0);
   });
 
   it("reads newest first and gives up on a file that keeps failing", async () => {

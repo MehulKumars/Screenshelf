@@ -10,6 +10,9 @@ export const ENGINE_VERSION = 1;
 /** Give up after this many crashes or failures so one bad file cannot block the queue. */
 const MAX_ATTEMPTS = 3;
 
+/** How long notes and tags outlive a screenshot that vanished from the phone. */
+const KEEP_AWAY_MS = 30 * 86_400_000;
+
 export const EDITED_TITLE = 1;
 export const EDITED_CATEGORY = 2;
 
@@ -114,7 +117,7 @@ export class Library {
         const before = (await t.first<{ n: number }>("SELECT count(*) n FROM shots"))!.n;
         await t.run(
           `INSERT INTO shots (asset_id, uri, filename, width, height, taken_at) VALUES ${part.map(() => "(?,?,?,?,?,?)").join(",")}
-           ON CONFLICT (asset_id) DO UPDATE SET uri = excluded.uri, filename = excluded.filename`,
+           ON CONFLICT (asset_id) DO UPDATE SET uri = excluded.uri, filename = excluded.filename, away_at = NULL`,
           ...part.flatMap((f): Param[] => [f.assetId, f.uri, f.filename, f.width, f.height, f.takenAt]),
         );
         return (await t.first<{ n: number }>("SELECT count(*) n FROM shots"))!.n - before;
@@ -123,11 +126,16 @@ export class Library {
     return added;
   }
 
-  /** Forgets screenshots that are no longer on the phone. */
-  async removeMissing(present: Set<string>): Promise<number> {
-    const known = await this.db.all<{ id: number; asset_id: string }>("SELECT id, asset_id FROM shots");
+  /**
+   * Hides screenshots that are no longer on the phone, and forgets them a month later. The delay matters because
+   * "gone" can also mean photo access was switched off or a memory card was taken out, and notes and tags would be lost.
+   */
+  async hideMissing(present: Set<string>, now = Date.now()): Promise<number> {
+    const known = await this.db.all<{ id: number; asset_id: string }>("SELECT id, asset_id FROM shots WHERE away_at IS NULL");
     const gone = known.filter((k) => !present.has(k.asset_id)).map((k) => k.id);
-    await this.forget(gone);
+    for (const part of chunk(gone, 400)) await this.db.run(`UPDATE shots SET away_at = ? WHERE id IN (${marks(part.length)})`, now, ...part);
+    const expired = await this.db.all<{ id: number }>("SELECT id FROM shots WHERE away_at < ?", now - KEEP_AWAY_MS);
+    await this.forget(expired.map((e) => e.id));
     return gone.length;
   }
 
@@ -143,7 +151,7 @@ export class Library {
   /** Next screenshots to read, newest first because those are the ones people look for. */
   async nextWaiting(limit: number): Promise<(FoundShot & { id: number })[]> {
     return this.db.all(
-      "SELECT id, asset_id AS assetId, uri, filename, width, height, taken_at AS takenAt FROM shots WHERE status = 0 ORDER BY taken_at DESC LIMIT ?",
+      "SELECT id, asset_id AS assetId, uri, filename, width, height, taken_at AS takenAt FROM shots WHERE status = 0 AND away_at IS NULL ORDER BY taken_at DESC LIMIT ?",
       limit,
     );
   }
@@ -190,7 +198,7 @@ export class Library {
 
   async progress(): Promise<{ total: number; ready: number; waiting: number; unreadable: number }> {
     const r = (await this.db.first<{ total: number; ready: number | null; waiting: number | null; unreadable: number | null }>(
-      "SELECT count(*) total, sum(status = 1) ready, sum(status = 0) waiting, sum(status = 2) unreadable FROM shots",
+      "SELECT count(*) total, sum(status = 1) ready, sum(status = 0) waiting, sum(status = 2) unreadable FROM shots WHERE away_at IS NULL",
     ))!;
     return { total: r.total, ready: r.ready ?? 0, waiting: r.waiting ?? 0, unreadable: r.unreadable ?? 0 };
   }
@@ -198,7 +206,7 @@ export class Library {
   // --- Browsing ------------------------------------------------------------------------------------------------
 
   async list(filter: ListFilter = {}, limit = 90, after?: Cursor): Promise<Shot[]> {
-    const where: string[] = [];
+    const where = ["s.away_at IS NULL"];
     const params: Param[] = [];
     if (filter.category) {
       where.push("s.category = ?", "s.status = 1");
@@ -218,7 +226,7 @@ export class Library {
       params.push(after.takenAt, after.id);
     }
     const rows = await this.db.all<ShotRow>(
-      `SELECT ${SHOT_COLUMNS} FROM shots s ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY s.taken_at DESC, s.id DESC LIMIT ?`,
+      `SELECT ${SHOT_COLUMNS} FROM shots s WHERE ${where.join(" AND ")} ORDER BY s.taken_at DESC, s.id DESC LIMIT ?`,
       ...params, limit,
     );
     return rows.map(toShot);
@@ -232,7 +240,7 @@ export class Library {
   }
 
   async categoryCounts(): Promise<{ category: CategoryId; count: number }[]> {
-    return this.db.all("SELECT category, count(*) count FROM shots WHERE status = 1 GROUP BY category ORDER BY count DESC");
+    return this.db.all("SELECT category, count(*) count FROM shots WHERE status = 1 AND away_at IS NULL GROUP BY category ORDER BY count DESC");
   }
 
   async detail(id: number): Promise<ShotDetail | null> {
@@ -303,7 +311,7 @@ export class Library {
   }
 
   async popularTags(limit = 24): Promise<{ tag: string; count: number }[]> {
-    return this.db.all("SELECT tag, count(*) count FROM shot_tags WHERE origin >= 0 GROUP BY tag HAVING count > 1 ORDER BY max(origin) DESC, count DESC LIMIT ?", limit);
+    return this.db.all("SELECT t.tag, count(*) count FROM shot_tags t JOIN shots s ON s.id = t.shot_id WHERE t.origin >= 0 AND s.away_at IS NULL GROUP BY t.tag HAVING count > 1 ORDER BY max(t.origin) DESC, count DESC LIMIT ?", limit);
   }
 
   // --- Collections ---------------------------------------------------------------------------------------------
@@ -328,12 +336,12 @@ export class Library {
 
   async collections(): Promise<Collection[]> {
     const rows = await this.db.all<{ id: number; name: string; query: string | null; count: number }>(
-      `SELECT c.id, c.name, c.query, (SELECT count(*) FROM collection_shots WHERE collection_id = c.id) count FROM collections c ORDER BY c.created_at DESC`,
+      `SELECT c.id, c.name, c.query, (SELECT count(*) FROM collection_shots cs JOIN shots s ON s.id = cs.shot_id WHERE cs.collection_id = c.id AND s.away_at IS NULL) count FROM collections c ORDER BY c.created_at DESC`,
     );
     const covers = await this.db.all<{ collection_id: number; uri: string }>(
       `SELECT collection_id, uri FROM (
          SELECT cs.collection_id, s.uri, row_number() OVER (PARTITION BY cs.collection_id ORDER BY s.taken_at DESC) n
-         FROM collection_shots cs JOIN shots s ON s.id = cs.shot_id WHERE s.sensitive IS NULL) WHERE n <= 3`,
+         FROM collection_shots cs JOIN shots s ON s.id = cs.shot_id WHERE s.sensitive IS NULL AND s.away_at IS NULL) WHERE n <= 3`,
     );
     return rows.map((r) => ({ ...r, covers: covers.filter((c) => c.collection_id === r.id).map((c) => c.uri) }));
   }
@@ -343,7 +351,7 @@ export class Library {
   /** Groups of the same screenshot, best copy first: favourites, then the newest. */
   async duplicates(): Promise<Shot[][]> {
     const rows = await this.db.all<{ id: number; hash: string; text: string }>(
-      "SELECT s.id, s.hash, substr(t.body, 1, 1500) text FROM shots s JOIN texts t ON t.shot_id = s.id WHERE s.status = 1 ORDER BY s.taken_at",
+      "SELECT s.id, s.hash, substr(t.body, 1, 1500) text FROM shots s JOIN texts t ON t.shot_id = s.id WHERE s.status = 1 AND s.away_at IS NULL ORDER BY s.taken_at",
     );
     const groups = findDuplicates(rows);
     const shots = new Map((await Promise.all(chunk(groups.flat(), 400).map((c) => this.byIds(c)))).flat().map((s) => [s.id, s]));
@@ -365,7 +373,7 @@ export class Library {
 
   private async stale(where: string, before: number): Promise<Shot[]> {
     const rows = await this.db.all<ShotRow>(
-      `SELECT ${SHOT_COLUMNS} FROM shots s WHERE ${where} AND s.favourite = 0 AND s.note = '' AND s.id NOT IN (SELECT shot_id FROM collection_shots)
+      `SELECT ${SHOT_COLUMNS} FROM shots s WHERE ${where} AND s.away_at IS NULL AND s.favourite = 0 AND s.note = '' AND s.id NOT IN (SELECT shot_id FROM collection_shots)
        ORDER BY s.taken_at DESC LIMIT 500`, before,
     );
     return rows.map(toShot);
