@@ -128,11 +128,10 @@ final class TryTests: XCTestCase {
     }
 
     step("closes back to the library") {
-      app.swipeDown(velocity: .fast)
-      sleep(1)
-      let close = find("==", "Close")
-      if close.exists, close.isHittable { close.tap() }
-      sleep(1)
+      app.swipeDown(velocity: .fast) // The details first, which leaves the picture open.
+      sleep(3)
+      try wait("Close", exactly: true).tap()
+      sleep(2)
       let leave = find("==", "Close search")
       if leave.exists { leave.tap() }
       try wait("Shelf", exactly: true).tap()
@@ -145,6 +144,7 @@ final class TryTests: XCTestCase {
       app.terminate()
       app.launch()
       try wait("30 screenshots", exactly: true, for: 40)
+      sleep(3)
       picture("restart")
       return nil
     }

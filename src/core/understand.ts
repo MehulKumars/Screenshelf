@@ -132,7 +132,7 @@ function keywords(lines: OcrLine[], limit: number): string[] {
   const biggest = Math.max(...[...stats.values()].map((s) => s.size), 1e-6);
   return [...stats]
     // A word said once in the small print is not what the picture is about.
-    .filter(([, s]) => s.n > 1 || s.size > biggest * 0.6)
+    .filter(([, s]) => s.n > 1 || s.size > biggest * 0.75)
     .map(([w, s]) => {
       const rank = wordRank(w);
       // Unknown words are usually names and brands when capitalised, and recognition mistakes when not.
@@ -160,7 +160,9 @@ export function understand({ raw, width, height, filename }: UnderstandInput): U
   const app = appFromFilename(filename);
   const entities = extractEntities(text);
   const sensitive = findSensitive(text);
-  const labels = raw.labels.filter((l) => l.c >= 0.6 && !EMPTY_LABELS.has(normalize(l.name).replace(/ /g, "_")));
+  // With plenty of words to go on, a picture label has to be certain. Otherwise a yellow bill gets tagged "sky".
+  const sure = tokens.length > 25 ? 0.85 : 0.6;
+  const labels = raw.labels.filter((l) => l.c >= sure && !EMPTY_LABELS.has(normalize(l.name).replace(/ /g, "_")));
   const id = categorise(tokens, app, entities, labels, sensitive);
 
   const tags = new Set<string>();

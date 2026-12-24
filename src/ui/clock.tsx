@@ -1,17 +1,20 @@
-import { screenshotReader } from "screenshot-reader";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState, Platform, StatusBar } from "react-native";
+import { screenshotReader } from "screenshot-reader";
 
 const stack: { light: boolean }[] = [];
-const apply = () => void screenshotReader.setLightClock?.(!!stack.at(-1)?.light).catch(() => {});
 
-/** On Android the usual status bar component gets one change through and then no more, so this sets the colour directly. */
-function AndroidClock({ light }: { light: boolean }) {
+/**
+ * Colours the phone's clock and battery so they can be read against what is behind them. The last one shown wins.
+ *
+ * This keeps its own list instead of using the status bar component, because the router mounts one of those too, and tried on
+ * both systems, changes made later through it did not reach the screen.
+ */
+export function Clock({ light }: { light: boolean }) {
   const [mine] = useState(() => ({ light }));
   useEffect(() => {
     stack.push(mine);
-    // Android makes a new window in some cases, such as when the app is reopened after a while.
+    // The system can start a new window, such as when the app is reopened after a while.
     const sub = AppState.addEventListener("change", (s) => s === "active" && apply());
     return () => {
       sub.remove();
@@ -26,7 +29,8 @@ function AndroidClock({ light }: { light: boolean }) {
   return null;
 }
 
-const OtherClock = ({ light }: { light: boolean }) => <StatusBar style={light ? "light" : "dark"} />;
-
-/** Colours the phone's clock and battery so they can be read against what is behind them. The last one shown wins. */
-export const Clock = Platform.OS === "android" ? AndroidClock : OtherClock;
+function apply() {
+  const light = !!stack.at(-1)?.light;
+  if (Platform.OS === "ios") StatusBar.setBarStyle(light ? "light-content" : "dark-content", true);
+  else screenshotReader.setLightClock?.(light).catch(() => {});
+}
