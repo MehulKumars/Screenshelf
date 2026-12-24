@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+/android
+/ios
+*.log
+.DS_Store
+.env*
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+coverage/
+e2e/output/
+expo-env.d.ts
