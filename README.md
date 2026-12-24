@@ -21,7 +21,7 @@ result is cropped to the part that matched and lit there, so you can read the an
 
 ## Try it on Android
 
-Open the latest successful run of the [Android workflow](../../actions/workflows/android.yml), download
+Open the latest successful run of the [Android workflow on `main`](../../actions/workflows/android.yml?query=branch%3Amain+is%3Asuccess), download
 `screenshelf-android-phone`, unzip it, and open the APK on your phone. Your phone will ask you to allow installing from
 that source. These builds are signed with a public test key: fine for trying out, not for a store.
 
@@ -38,6 +38,13 @@ You need Node 22. For Android, Android Studio with JDK 17. For iOS, a Mac with X
     demo/make.sh        # films the demo again after the interface changes
 
 It uses its own native code, so it does not run in Expo Go.
+
+Nothing goes to `main` until it has passed everywhere, so a failed run there always means something is broken:
+
+1. `npm run check` passes.
+2. The change is pushed to a branch, and the Android and iOS workflows are started on it by hand. Those are practice runs:
+   read the result in the log, because a failure does not mark them as failed.
+3. Once both phones pass, the same commit goes to `main`.
 
 | Folder | What is in it |
 | --- | --- |

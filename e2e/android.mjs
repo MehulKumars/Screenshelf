@@ -138,6 +138,14 @@ adb("root");
 adb("wait-for-device");
 for (const s of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) sh(`settings put global ${s} 0`);
 sh("settings put global hide_error_dialogs 1"); // A slow launcher on a busy machine should not cover the app.
+// Leftovers from an earlier try on the same phone. On a fresh one there are none, and these do nothing.
+for (const [cmd, ...args] of [["uninstall", APP], ["shell", `locksettings clear --old ${PIN}`], ["shell", "rm -rf /sdcard/Pictures/* /sdcard/DCIM/*"]]) {
+  try {
+    adb(cmd, ...args);
+  } catch {
+    // Nothing to clear.
+  }
+}
 sh(`locksettings set-pin ${PIN}`);
 sh(`mkdir -p ${FOLDER}`);
 const files = readdirSync(images);
