@@ -48,6 +48,9 @@ function Panel({ open, title, onClose, onGone, children, tall }: { open: boolean
     })
     .onEnd((e) => letGo(e.velocityY));
 
+  // Android hands the focus to any text that can be selected as soon as a panel opens, and would scroll down to it.
+  const [touched, setTouched] = useState(false);
+
   // Pulling down on what is inside moves the panel too, as long as the pull began with that at its top.
   const scrolled = useSharedValue(0);
   const pulling = useSharedValue(false);
@@ -83,7 +86,7 @@ function Panel({ open, title, onClose, onGone, children, tall }: { open: boolean
           </View>
         </GestureDetector>
         <GestureDetector gesture={Gesture.Simultaneous(pull, Gesture.Native())} touchAction="pan-y">
-          <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 24, paddingBottom: insets.bottom + 26 }}>{children}</Animated.ScrollView>
+          <Animated.ScrollView scrollsChildToFocus={touched} onTouchStart={() => setTouched(true)} onScroll={onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 24, paddingBottom: insets.bottom + 26 }}>{children}</Animated.ScrollView>
         </GestureDetector>
         {/* Fills the gap that opens when the panel is pulled up past its rest. */}
         <View style={{ position: "absolute", left: 0, right: 0, bottom: -400, height: 400, backgroundColor: c.raised }} />

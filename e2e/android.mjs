@@ -232,6 +232,7 @@ await step("opens a screenshot and finds the address on it", async () => {
   await waitFor("help@yamunapower");
   await sleep(500);
   picture("details");
+  if (!screen().some((n) => /\| Title$/.test(n.words) && n.h > 0)) throw new Error("the details did not open at their top");
   // Pulling down on the text itself closes the details, not only the small grip above them.
   sh("input swipe 500 1300 500 2000 180");
   await sleep(900);

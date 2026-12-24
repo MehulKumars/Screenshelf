@@ -13,9 +13,9 @@ import { getServices, type Services } from "@/state/services";
 import { useLock } from "@/state/use-lock";
 import { ActionsHost } from "@/ui/actions-host";
 import { Button, Empty } from "@/ui/basics";
-import { Clock } from "@/ui/clock";
+import { Clock, useClockOption } from "@/ui/clock";
 import { LockScreen } from "@/ui/lock-screen";
-import { ThemeContext, themes } from "@/ui/theme";
+import { ThemeContext, themes, useTheme } from "@/ui/theme";
 import { ViewerHost } from "@/ui/viewer";
 import { Welcome } from "@/ui/welcome";
 
@@ -114,16 +114,24 @@ function App() {
       ) : (
         <ActionsHost>
           <ViewerHost>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "ios_from_right" }}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="browse" />
-              <Stack.Screen name="vault" />
-              <Stack.Screen name="tidy" />
-              <Stack.Screen name="settings" />
-            </Stack>
+            <Screens />
           </ViewerHost>
         </ActionsHost>
       )}
     </ThemeContext>
+  );
+}
+
+function Screens() {
+  const c = useTheme();
+  const clock = useClockOption();
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "ios_from_right", ...clock }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="browse" />
+      <Stack.Screen name="vault" />
+      <Stack.Screen name="tidy" />
+      <Stack.Screen name="settings" />
+    </Stack>
   );
 }

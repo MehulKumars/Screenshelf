@@ -39,7 +39,8 @@ const config: ExpoConfig = {
     bundleIdentifier: APP_ID,
     buildNumber: "1",
     supportsTablet: true,
-    infoPlist: { CFBundleAllowMixedLocalizations: true },
+    // The clock and battery are coloured by the screen in front. The older app-wide way no longer reaches them.
+    infoPlist: { CFBundleAllowMixedLocalizations: true, UIViewControllerBasedStatusBarAppearance: true },
   },
   web: { output: "single", bundler: "metro" },
   plugins: [

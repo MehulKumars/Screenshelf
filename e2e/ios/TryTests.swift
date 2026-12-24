@@ -21,6 +21,23 @@ final class TryTests: XCTestCase {
     try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
   }
 
+  /// Whether the clock at the top left is lighter than what is behind it, judged from the picture on the screen.
+  private func clockIsLight() throws -> Bool {
+    guard let image = XCUIScreen.main.screenshot().image.cgImage else { throw Failed(description: "no picture of the screen") }
+    let w = CGFloat(image.width), h = CGFloat(image.height)
+    guard let clock = image.cropping(to: CGRect(x: w * 0.12, y: h * 0.026, width: w * 0.13, height: h * 0.022).integral) else { throw Failed(description: "could not cut out the clock") }
+    var grey = [UInt8](repeating: 0, count: clock.width * clock.height)
+    let drawn = grey.withUnsafeMutableBytes { buffer -> Bool in
+      guard let context = CGContext(data: buffer.baseAddress, width: clock.width, height: clock.height, bitsPerComponent: 8, bytesPerRow: clock.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+      context.draw(clock, in: CGRect(x: 0, y: 0, width: clock.width, height: clock.height))
+      return true
+    }
+    guard drawn else { throw Failed(description: "could not read the clock") }
+    grey.sort()
+    let behind = Int(grey[grey.count / 2])
+    return Int(grey[grey.count * 98 / 100]) - behind > behind - Int(grey[grey.count * 2 / 100])
+  }
+
   @discardableResult
   private func step(_ name: String, _ job: () throws -> String?) -> Bool {
     let start = Date()
@@ -114,12 +131,14 @@ final class TryTests: XCTestCase {
       }
     }
 
+    var lightOnPicture: Bool?, lightOnShelf: Bool?
     step("opens a screenshot and finds the address on it") {
       try search("electricity", expect: "Matched:")
       try wait("Matched:").tap()
       try wait("Copy text", exactly: true)
       sleep(1)
       picture("viewer")
+      lightOnPicture = try clockIsLight()
       try wait(". Details").tap()
       try wait("help@yamunapower")
       sleep(1)
@@ -133,11 +152,19 @@ final class TryTests: XCTestCase {
       if find("CONTAINS", "help@yamunapower").exists { throw Failed(description: "pulling the details down did not close them") }
       try wait("Close", exactly: true).tap()
       sleep(2)
-      let leave = find("==", "Close search")
-      if leave.exists { leave.tap() }
+      // The same cross clears the words, then leaves the search.
+      try wait("Clear", exactly: true).tap()
+      try wait("Close search", exactly: true).tap()
       try wait("Shelf", exactly: true).tap()
       sleep(1)
       picture("shelf")
+      lightOnShelf = try clockIsLight()
+      return nil
+    }
+
+    step("the clock is readable on every screen") {
+      guard lightOnPicture == true else { throw Failed(description: "it is dark on a picture, which is always dark") }
+      guard lightOnShelf == false else { throw Failed(description: "it is light on the shelf, which is light") }
       return nil
     }
 
