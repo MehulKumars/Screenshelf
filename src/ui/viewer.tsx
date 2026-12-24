@@ -107,16 +107,23 @@ function Stage({ shots: given, index: start, from, q, onGone }: OpenViewer & { o
   const pan = Gesture.Pan()
     .averageTouches(true)
     .minDistance(8)
-    .onStart((e) => {
+    .onStart(() => {
       s0.set({ scale: scale.get(), px: px.get(), py: py.get() });
       base.set(offset.get());
-      axis.set(scale.get() > 1.02 ? "" : Math.abs(e.translationX) > Math.abs(e.translationY) ? "x" : "y");
+      axis.set("");
     })
     .onUpdate((e) => {
       if (scale.get() > 1.02) {
         px.set(s0.get().px + e.translationX);
         py.set(s0.get().py + e.translationY);
-      } else if (axis.get() === "x") {
+        return;
+      }
+      if (!axis.get()) {
+        // The distance is zero when a drag begins, so wait for real movement before choosing a direction.
+        if (Math.max(Math.abs(e.translationX), Math.abs(e.translationY)) < 3) return;
+        axis.set(Math.abs(e.translationX) > Math.abs(e.translationY) ? "x" : "y");
+      }
+      if (axis.get() === "x") {
         const next = base.get() - e.translationX;
         const end = last.get() * (W + SPACE);
         // Pulling past either end resists, so it is clear there is nothing more.
