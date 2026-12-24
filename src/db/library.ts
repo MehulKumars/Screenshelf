@@ -38,6 +38,7 @@ export interface Shot {
   app: string | null;
   favourite: boolean;
   sensitive: SensitiveKind | null;
+  tint: string;
 }
 
 export interface ShotDetail extends Shot {
@@ -56,7 +57,8 @@ export interface Collection {
   /** Set when the collection is a saved search that fills itself. */
   query: string | null;
   count: number;
-  covers: string[];
+  /** Its newest few, for the card. */
+  covers: Shot[];
 }
 
 export interface ListFilter {
@@ -84,14 +86,15 @@ export interface ShotRow {
   app: string | null;
   favourite: number;
   sensitive: SensitiveKind | null;
+  tint: string;
 }
 
-export const SHOT_COLUMNS = "s.id, s.asset_id, s.uri, s.width, s.height, s.taken_at, s.status, s.title, s.category, s.app, s.favourite, s.sensitive";
+export const SHOT_COLUMNS = "s.id, s.asset_id, s.uri, s.width, s.height, s.taken_at, s.status, s.title, s.category, s.app, s.favourite, s.sensitive, s.tint";
 
 export function toShot(r: ShotRow): Shot {
   return {
     id: r.id, assetId: r.asset_id, uri: r.uri, width: r.width, height: r.height, takenAt: r.taken_at, ready: r.status === 1,
-    title: r.title, category: r.category, app: r.app, favourite: r.favourite === 1, sensitive: r.sensitive,
+    title: r.title, category: r.category, app: r.app, favourite: r.favourite === 1, sensitive: r.sensitive, tint: r.tint,
   };
 }
 
@@ -169,11 +172,11 @@ export class Library {
     await this.db.tx(async (t) => {
       for (const { id, hash, result: u } of items) {
         const r = await t.run(
-          `UPDATE shots SET status = 1, attempts = 0, engine = ?, hash = ?, app = ?, sensitive = ?, has_link = ?,
+          `UPDATE shots SET status = 1, attempts = 0, engine = ?, hash = ?, app = ?, sensitive = ?, has_link = ?, tint = ?,
              title = CASE WHEN edited & ${EDITED_TITLE} THEN title ELSE ? END,
              category = CASE WHEN edited & ${EDITED_CATEGORY} THEN category ELSE ? END
            WHERE id = ?`,
-          ENGINE_VERSION, hash, u.app, u.sensitive, u.entities.some((e) => e.kind === "link") ? 1 : 0, u.title, u.category, id,
+          ENGINE_VERSION, hash, u.app, u.sensitive, u.entities.some((e) => e.kind === "link") ? 1 : 0, u.tint, u.title, u.category, id,
         );
         if (!r.changes) continue; // Deleted while it was being read.
         await t.run("INSERT OR REPLACE INTO texts (shot_id, body, lines) VALUES (?, ?, ?)", id, u.text, packLines(u.lines));
@@ -338,12 +341,12 @@ export class Library {
     const rows = await this.db.all<{ id: number; name: string; query: string | null; count: number }>(
       `SELECT c.id, c.name, c.query, (SELECT count(*) FROM collection_shots cs JOIN shots s ON s.id = cs.shot_id WHERE cs.collection_id = c.id AND s.away_at IS NULL) count FROM collections c ORDER BY c.created_at DESC`,
     );
-    const covers = await this.db.all<{ collection_id: number; uri: string }>(
-      `SELECT collection_id, uri FROM (
-         SELECT cs.collection_id, s.uri, row_number() OVER (PARTITION BY cs.collection_id ORDER BY s.taken_at DESC) n
-         FROM collection_shots cs JOIN shots s ON s.id = cs.shot_id WHERE s.sensitive IS NULL AND s.away_at IS NULL) WHERE n <= 3`,
+    const covers = await this.db.all<ShotRow & { collection_id: number }>(
+      `SELECT * FROM (
+         SELECT cs.collection_id, ${SHOT_COLUMNS}, row_number() OVER (PARTITION BY cs.collection_id ORDER BY s.taken_at DESC) n
+         FROM collection_shots cs JOIN shots s ON s.id = cs.shot_id WHERE s.away_at IS NULL) WHERE n <= 3`,
     );
-    return rows.map((r) => ({ ...r, covers: covers.filter((c) => c.collection_id === r.id).map((c) => c.uri) }));
+    return rows.map((r) => ({ ...r, covers: covers.filter((c) => c.collection_id === r.id).map(toShot) }));
   }
 
   // --- Tidying -------------------------------------------------------------------------------------------------

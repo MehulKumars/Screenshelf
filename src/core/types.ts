@@ -22,6 +22,8 @@ export interface RawAnalysis {
   labels: ImageLabel[];
   /** 64-bit difference hash as 16 hex characters. */
   hash: string;
+  /** Average colours in a grid 8 wide and 16 high, as RRGGBB strings joined together. */
+  grid: string;
 }
 
 export type EntityKind = "link" | "email" | "phone" | "amount" | "code" | "upi";
@@ -47,4 +49,6 @@ export interface Understanding {
   lines: OcrLine[];
   entities: Entity[];
   sensitive: SensitiveKind | null;
+  /** The colour this screenshot is remembered by, as #rrggbb. */
+  tint: string;
 }

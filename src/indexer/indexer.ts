@@ -137,7 +137,7 @@ export class Indexer {
       // Redrawing the library after every batch would make scrolling stutter.
       sinceRefresh += batch.length;
       const p = await this.library.progress();
-      if (sinceRefresh >= 40 || p.waiting === 0) {
+      if (sinceRefresh >= Math.max(40, p.total / 25) || p.waiting === 0) {
         sinceRefresh = 0;
         await this.refresh();
       } else {

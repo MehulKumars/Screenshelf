@@ -1,4 +1,4 @@
-import { AnekLatin_400Regular, AnekLatin_500Medium, AnekLatin_600SemiBold, AnekLatin_700Bold, useFonts } from "@expo-google-fonts/anek-latin";
+import { HostGrotesk_400Regular, HostGrotesk_500Medium, HostGrotesk_600SemiBold, HostGrotesk_700Bold, useFonts } from "@expo-google-fonts/host-grotesk";
 import * as MediaLibrary from "expo-media-library";
 import { Stack } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { readInBackground } from "@/platform/background";
 import { ServicesContext, usePrefs, useServices } from "@/state/hooks";
 import { getServices, type Services } from "@/state/services";
@@ -15,6 +16,7 @@ import { ActionsHost } from "@/ui/actions-host";
 import { Button, Empty } from "@/ui/basics";
 import { LockScreen } from "@/ui/lock-screen";
 import { ThemeContext, themes } from "@/ui/theme";
+import { ViewerHost } from "@/ui/viewer";
 import { Welcome } from "@/ui/welcome";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -22,7 +24,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function Root() {
   const [services, setServices] = useState<Services>();
   const [failed, setFailed] = useState(false);
-  const [fonts, fontError] = useFonts({ AnekLatin_400Regular, AnekLatin_500Medium, AnekLatin_600SemiBold, AnekLatin_700Bold });
+  const [fonts, fontError] = useFonts({ HostGrotesk_400Regular, HostGrotesk_500Medium, HostGrotesk_600SemiBold, HostGrotesk_700Bold });
   const scheme = useColorScheme();
 
   const [attempt, setAttempt] = useState(0);
@@ -47,7 +49,9 @@ export default function Root() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       {services ? (
         <ServicesContext value={services}>
-          <App />
+          <KeyboardProvider>
+            <App />
+          </KeyboardProvider>
         </ServicesContext>
       ) : (
         <ThemeContext value={scheme === "dark" ? themes.dark : themes.light}>
@@ -109,13 +113,15 @@ function App() {
         <Welcome />
       ) : (
         <ActionsHost>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="browse" />
-            <Stack.Screen name="shot/[id]" options={{ animation: "fade_from_bottom" }} />
-            <Stack.Screen name="tidy" />
-            <Stack.Screen name="settings" />
-          </Stack>
+          <ViewerHost>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "ios_from_right" }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="browse" />
+              <Stack.Screen name="vault" />
+              <Stack.Screen name="tidy" />
+              <Stack.Screen name="settings" />
+            </Stack>
+          </ViewerHost>
         </ActionsHost>
       )}
     </ThemeContext>

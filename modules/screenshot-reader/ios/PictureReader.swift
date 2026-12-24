@@ -17,7 +17,7 @@ enum PictureReader {
     for tile in tiles(of: image) {
       lines += try autoreleasepool { try readLines(tile.image, top: tile.top, fullHeight: Double(image.height)) }
     }
-    return ["lines": lines, "labels": labels ? label(image) : [], "hash": hash(image)]
+    return ["lines": lines, "labels": labels ? label(image) : [], "hash": hash(image), "grid": colours(image)]
   }
 
   /// Splits long scrolling screenshots into pieces about as tall as a normal screen. Vision shrinks what it is given,
@@ -94,6 +94,33 @@ enum PictureReader {
       .filter { $0.hasMinimumRecall(0.01, forPrecision: 0.9) }
       .prefix(8)
       .map { ["name": $0.identifier, "c": max(Double($0.confidence), 0.6)] }
+  }
+
+  /// Average colour of each cell in a grid 8 wide and 16 high.
+  private static func colours(_ image: CGImage) -> String {
+    let w = 8 * cell
+    let h = 16 * cell
+    var pixels = [UInt8](repeating: 0, count: w * h * 4)
+    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+      guard let context = CGContext(
+        data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      else { return false }
+      context.interpolationQuality = .medium
+      context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+      return true
+    }
+    guard drawn else { return "" }
+
+    var sums = [Int](repeating: 0, count: 8 * 16 * 3)
+    for y in 0..<h {
+      for x in 0..<w {
+        let at = (y / cell * 8 + x / cell) * 3
+        let p = (y * w + x) * 4
+        for c in 0..<3 { sums[at + c] += Int(pixels[p + c]) }
+      }
+    }
+    return sums.map { String(format: "%02x", $0 / (cell * cell)) }.joined()
   }
 
   /// One bit per pair of neighbours in a 9 by 8 grid of average brightness. Near-identical pictures get near-identical bits.

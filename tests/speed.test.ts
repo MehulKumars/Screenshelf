@@ -31,7 +31,7 @@ it("stays quick with 10,000 screenshots", { timeout: 240_000 }, async () => {
       id: b.id,
       hash: Array.from({ length: 16 }, () => Math.floor(rnd() * 16).toString(16)).join(""),
       result: understand({
-        raw: { hash: "", labels: [], lines: Array.from({ length: 40 }, (_, y) => ({ t: Array.from({ length: 5 }, word).join(" "), x: 0.05, y: 0.08 + y * 0.022, w: 0.9, h: 0.015 })) },
+        raw: { hash: "", grid: "", labels: [], lines: Array.from({ length: 40 }, (_, y) => ({ t: Array.from({ length: 5 }, word).join(" "), x: 0.05, y: 0.08 + y * 0.022, w: 0.9, h: 0.015 })) },
         width: 1080, height: 2400, filename: "",
       }),
     }));

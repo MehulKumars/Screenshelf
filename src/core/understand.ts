@@ -3,6 +3,7 @@ import { category, categoryForApp, EVIDENCE_BY_PHRASE, LONGEST_EVIDENCE } from "
 import { extractEntities, findSensitive } from "./entities";
 import { cleanLines } from "./lines";
 import { wordRank } from "./related";
+import { tintOf } from "./tint";
 import { INTERFACE_WORDS, normalize, STOPWORDS, tokenize } from "./text";
 import type { CategoryId, Entity, ImageLabel, OcrLine, RawAnalysis, Understanding } from "./types";
 
@@ -155,5 +156,5 @@ export function understand({ raw, width, height, filename }: UnderstandInput): U
   const fallback = labelTitle ?? (app ? `${app} screenshot` : id === "other" ? "Screenshot" : category(id).name);
   const safeTitle = sensitive === "recovery" ? "Recovery phrase" : sensitive === "password" ? "Password" : null;
 
-  return { title: safeTitle ?? chooseTitle(lines, fallback), category: id, tags: [...tags].slice(0, 12), app, text, lines, entities, sensitive };
+  return { title: safeTitle ?? chooseTitle(lines, fallback), category: id, tags: [...tags].slice(0, 12), app, text, lines, entities, sensitive, tint: tintOf(raw.grid) };
 }

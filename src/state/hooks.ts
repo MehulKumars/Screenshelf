@@ -38,44 +38,38 @@ export function useLoaded<T>(load: () => Promise<T>, key: string): { data: T | u
   return { data, reload: useCallback(() => setTurn((n) => n + 1), []) };
 }
 
-const PAGE = 120;
+const FIRST = 90;
+const ALL = 200_000;
 
-/** A list of screenshots that loads more as it is scrolled and refreshes in place when the library changes. */
-export function useShots(filter: ListFilter): { shots: Shot[] | undefined; more: () => void } {
+/**
+ * Every matching screenshot. The first screenful arrives on its own so there is something to look at straight away, and
+ * the rest follows. Rows are small, and having all of them is what lets the wall jump to any year.
+ */
+export function useShots(filter: ListFilter): { shots: Shot[] | undefined } {
   const { library } = useServices();
   const { revision } = useIndexState();
   const key = JSON.stringify(filter);
-  const [state, setState] = useState<{ key: string; shots: Shot[]; end: boolean }>();
-  const loading = useRef(false);
-  const size = useRef(PAGE);
-
-  useEffect(() => {
-    size.current = PAGE;
-  }, [key]);
+  const [state, setState] = useState<{ key: string; shots: Shot[] }>();
+  const loaded = useRef("");
 
   useEffect(() => {
     let live = true;
-    const want = size.current;
-    library.list(JSON.parse(key) as ListFilter, want).then((shots) => {
-      if (live) setState({ key, shots, end: shots.length < want });
-    }, console.warn);
+    void (async () => {
+      const f = JSON.parse(key) as ListFilter;
+      if (loaded.current !== key) {
+        const shots = await library.list(f, FIRST);
+        if (!live) return;
+        setState({ key, shots });
+        loaded.current = key;
+        if (shots.length < FIRST) return;
+      }
+      const shots = await library.list(f, ALL);
+      if (live) setState({ key, shots });
+    })().catch(console.warn);
     return () => {
       live = false;
     };
   }, [library, key, revision]);
 
-  const current = state?.key === key ? state : undefined;
-  const more = () => {
-    const last = current?.shots.at(-1);
-    if (!current || current.end || !last || loading.current) return;
-    loading.current = true;
-    library
-      .list(filter, PAGE, last)
-      .then((next) => {
-        setState((s) => (s === current ? { key, shots: [...current.shots, ...next], end: next.length < PAGE } : s));
-        size.current = current.shots.length + next.length;
-      }, console.warn)
-      .finally(() => (loading.current = false));
-  };
-  return { shots: current?.shots, more };
+  return { shots: state?.key === key ? state.shots : undefined };
 }

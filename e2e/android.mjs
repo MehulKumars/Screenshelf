@@ -71,13 +71,28 @@ async function step(name, job) {
   }
 }
 
+const FIELD = "Search your screenshots";
+
 async function search(text, expected) {
-  if (!screen().some((n) => n.words.includes("Search by voice"))) await tap(/^Search$/);
-  const clear = screen().find((n) => n.words === "Clear" && n.x > 500);
+  const clear = screen().find((n) => n.words === "Clear");
   if (clear) sh(`input tap ${clear.x} ${clear.y}`);
-  await tap("Describe the screenshot");
+  await tap(FIELD);
   sh(`input text '${text.replace(/ /g, "%s")}'`);
   await waitFor(expected, 12);
+}
+async function leaveSearch() {
+  for (let i = 0; i < 4 && screen().some((n) => /^(Clear|Close search)$/.test(n.words)); i++) {
+    sh("input keyevent 4");
+    await sleep(700);
+  }
+}
+
+/** Prints what the app logged, because that is the only way to see why it died on a machine we cannot touch. */
+function whatHappened() {
+  const log = sh("logcat -d -v brief");
+  writeFileSync(path.join(out, "logcat.txt"), log);
+  const lines = log.split("\n").filter((l) => /AndroidRuntime|ReactNative|DEBUG|libc |Fatal signal|SoLoader|linker|expo|Expo|screenshelf|ActivityTaskManager: .*(Displayed|Force)|am_crash|am_proc_died/i.test(l) && !/BackupManager|PackageManager|artd|dex2oat/.test(l));
+  console.log("---- app log ----\n" + lines.slice(0, 160).map((l) => l.slice(0, 400)).join("\n") + "\n---- end ----");
 }
 
 // --- Set up ----------------------------------------------------------------------------------------------------
@@ -105,103 +120,142 @@ await step("opens to the welcome screen", async () => {
   picture("welcome");
   return `cold start ${t} ms`;
 });
+if (!results[0].ok) {
+  whatHappened();
+  process.exit(1); // Nothing after this can work.
+}
 
 await step(`finds and reads all ${files.length} screenshots`, async () => {
   await tap("Allow photo access");
-  await waitFor(`${files.length} screenshots`, 60);
   const t = Date.now();
   const end = t + 300_000;
-  while (screen().some((n) => /^(Read|Paused at) \d+ of/.test(n.words))) {
-    if (Date.now() > end) throw new Error("still reading after five minutes");
-    await sleep(1000);
+  while (!screen().some((n) => n.words === `${files.length} screenshots`)) {
+    if (Date.now() > end) throw new Error(`still reading after five minutes: ${screen().map((n) => n.words).join(" / ").slice(0, 300)}`);
+    await sleep(700);
   }
-  picture("library");
+  await sleep(800);
+  picture("wall");
   return `about ${((Date.now() - t) / files.length).toFixed(0)} ms each on this emulator`;
 });
 
 await step("dates come from the filenames", () => waitFor(/Yesterday|Earlier in|December/));
 
+await step("reads Hindi", async () => {
+  for (let i = 0; i < 4; i++) {
+    const hit = screen().find((n) => /[\u0900-\u097F]{3,}/.test(n.words));
+    if (hit) return hit.words.slice(0, 60);
+    swipeUp();
+    await sleep(900);
+  }
+  throw new Error("no Hindi title on the wall");
+});
+
+await step("scrolls", async () => {
+  sh(`dumpsys gfxinfo ${APP} reset`);
+  for (let i = 0; i < 6; i++) sh(`input swipe 500 ${i % 2 ? 700 : 1700} 500 ${i % 2 ? 1700 : 700} 160`);
+  await sleep(600);
+  const g = sh(`dumpsys gfxinfo ${APP}`);
+  return ["Janky frames", "50th percentile", "90th percentile", "99th percentile"].map((k) => new RegExp(`${k}: [^\\n]*`).exec(g)?.[0]).join(", ") + " (software rendering, so real phones do better)";
+});
+
 for (const [text, expected] of [
   ["shoes", "Court Low Sneakers"], ["paisa", "Sharma Medical"], ["sneekers", "Showing sneakers"], ["1250", "Sharma Medical"], ["flight", "Boarding pass"],
-  ["blood report", "Complete blood count"], ["rent a house", "2 BHK apartment"], ["wifi password", "Private. Tap to view"], ["zebra", "No match"],
+  ["blood report", "Complete blood count"], ["rent a house", "2 BHK apartment"], ["wifi password", /, private$/], ["zebra", "No match"],
 ]) {
   await step(`search: ${text}`, async () => {
     await search(text, expected);
     if (["shoes", "paisa"].includes(text)) {
-      await sleep(600);
+      await sleep(700);
       picture(`search-${text}`);
     }
   });
 }
 
-await step("reads Hindi", async () => {
-  await search("society ki baithak", /./); // Only to leave the last search; the check is on the library below.
-  sh("input keyevent 4");
-  await tap(/^Library$/);
-  for (let i = 0; i < 4; i++) {
-    if (screen().some((n) => /[\u0900-\u097F]{3,}/.test(n.words))) return screen().find((n) => /[\u0900-\u097F]{3,}/.test(n.words)).words.slice(0, 60);
-    swipeUp();
-    await sleep(900);
-  }
-  throw new Error("no Hindi title in the library");
-});
-
 await step("opens a screenshot and finds the address on it", async () => {
-  await search("electricity", "electricity bill");
-  sh("input keyevent 111");
+  await search("electricity", /Matched: .*electricity/i);
   await tap(/Matched: .*electricity/i);
   await waitFor("Copy text");
-  await sleep(600);
-  picture("detail");
-  swipeUp();
+  await sleep(900);
+  picture("viewer");
+  await tap(/\. Details$/);
   await waitFor("help@yamunapower");
+  await sleep(500);
+  picture("details");
   sh("input keyevent 4");
+  await sleep(600);
+  sh("input keyevent 4");
+  await sleep(900);
 });
 
 await step("moves a screenshot into the vault", async () => {
   const before = inGallery();
-  await search("wifi password", "Private. Tap to view");
-  sh("input keyevent 111");
-  await tap("Private. Tap to view");
-  await tap(/^Move to vault$/);
-  await waitFor("Move to the vault?");
+  await search("wifi password", /, private$/);
+  await tap(/, private$/);
+  await waitFor("Show private screenshot");
+  await sleep(700);
+  await tap(/^Vault$/);
+  await waitFor("Lock this away?");
+  await sleep(500);
   picture("vault-ask");
   await tap(/^Move to vault$/);
   await tap(/^(Allow|Delete|ALLOW|DELETE|Move to trash)$/, 30); // The system's own confirmation.
-  await waitFor(/Moved 1 screenshot|Describe the screenshot/, 30);
-  await sleep(1500);
+  await sleep(4000);
   const gone = before.split(/\s+/).filter((f) => f.includes("20260927") && !inGallery().includes(f));
   if (gone.length !== 1) throw new Error("the original is still in the gallery");
 });
 
 await step("opens the vault with the phone's PIN and puts the screenshot back", async () => {
-  const count = inGallery().split(/\s+/).filter((f) => /\.(png|jpg)$/.test(f)).length;
-  await tap(/^Vault$/);
-  await sleep(1500);
+  await leaveSearch();
+  const count = Number(sh("find /sdcard/Pictures /sdcard/DCIM -name '*.png' -o -name '*.jpg' | wc -l").trim());
+  await tap(/^Shelf$/);
+  await sleep(1200);
+  picture("shelf");
+  for (let i = 0; i < 8 && !screen().some((n) => n.words.startsWith("Vault.")); i++) {
+    swipeUp();
+    await sleep(500);
+  }
+  await tap(/^Vault\./);
+  await sleep(1800);
   sh(`input text ${PIN}`);
   sh("input keyevent 66");
-  await tap("Password", 20);
+  await tap(/^Password/, 20);
   await waitFor("Put back in gallery");
   await sleep(1200);
   picture("vault-open");
   await tap("Put back in gallery");
   await sleep(3000);
-  const now = sh("find /sdcard/Pictures /sdcard/DCIM -name '*.png' -o -name '*.jpg' | wc -l").trim();
-  if (Number(now) < count + 1) throw new Error(`expected ${count + 1} files, found ${now}`);
+  const now = Number(sh("find /sdcard/Pictures /sdcard/DCIM -name '*.png' -o -name '*.jpg' | wc -l").trim());
+  if (now !== count + 1) throw new Error(`expected ${count + 1} files, found ${now}`);
+  sh("input keyevent 4");
+  await sleep(800);
 });
 
-await step("settings and tidy up open", async () => {
-  await tap(/^Library$/);
-  for (let i = 0; i < 4; i++) sh("input swipe 500 700 500 1700 150");
-  await sleep(500);
-  await tap("Tidy up");
+await step("tidy up and settings open", async () => {
+  await tap(/^Tidy up\./);
   await waitFor("Duplicates");
+  await sleep(600);
   picture("tidy");
   sh("input keyevent 4");
-  await tap("Settings");
+  await sleep(700);
+  for (let i = 0; i < 8; i++) sh("input swipe 500 700 500 1900 120");
+  await sleep(700);
+  await tap(/^Settings$/);
   await waitFor("Photo access");
   picture("settings");
-  sh("input keyevent 4");
+});
+
+await step("app lock does not lock the moment it is turned on", async () => {
+  for (let i = 0; i < 4 && !screen().some((n) => n.words === "App lock"); i++) {
+    swipeUp();
+    await sleep(500);
+  }
+  const row = screen().filter((n) => n.words === "App lock").sort((a, b) => b.x - a.x)[0];
+  sh(`input tap ${row.x} ${row.y}`);
+  await sleep(1800);
+  sh(`input text ${PIN}`);
+  sh("input keyevent 66");
+  await sleep(2000);
+  await waitFor("Hide in app switcher");
 });
 
 await step("the library on disk is unreadable without the key", async () => {
@@ -211,37 +265,24 @@ await step("the library on disk is unreadable without the key", async () => {
   if (sh(`grep -rl marigold-lamp /data/data/${APP} 2>/dev/null || true`).trim()) throw new Error("found a password from a screenshot in plain text");
 });
 
-await step("remembers everything after being closed", async () => {
+await step("asks for the PIN after a restart, then remembers everything", async () => {
   sh(`am force-stop ${APP}`);
   const t = /TotalTime: (\d+)/.exec(sh(`am start -W -n ${APP}/.MainActivity`))?.[1];
-  await waitFor(/\d+ screenshots/, 30);
-  return `cold start ${t} ms`;
-});
-
-await step("app lock asks for the PIN, but not the moment it is turned on", async () => {
-  await tap("Settings");
-  await tap(/^App lock$/);
-  await sleep(1500);
-  sh(`input text ${PIN}`);
-  sh("input keyevent 66");
-  await sleep(1500);
-  await waitFor("Hide in app switcher");
-  sh(`am force-stop ${APP}`);
-  sh(`am start -W -n ${APP}/.MainActivity`);
   await sleep(4000);
   if (screen().some((n) => /\d+ screenshots/.test(n.words))) throw new Error("the library was visible before unlocking");
   sh(`input text ${PIN}`);
   sh("input keyevent 66");
   await waitFor(/\d+ screenshots/, 30);
+  return `cold start ${t} ms`;
 });
 
 await step("no crashes in the system log", async () => {
   const log = sh("logcat -d");
-  writeFileSync(path.join(out, "logcat.txt"), log);
-  const crash = /FATAL EXCEPTION[\s\S]{0,1500}/.exec(log)?.[0];
-  if (crash?.includes(APP)) throw new Error(crash);
+  const crashes = [...log.matchAll(/(?:FATAL EXCEPTION|Fatal signal)[\s\S]{0,900}/g)].map((m) => m[0]).filter((x) => x.includes(APP));
+  if (crashes.length) throw new Error(crashes[0]);
 });
 
 const failed = results.filter((r) => !r.ok);
+if (failed.length) whatHappened();
 console.log(`\n${results.length - failed.length} of ${results.length} passed`);
 process.exit(failed.length ? 1 : 0);

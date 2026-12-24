@@ -50,7 +50,7 @@ for (const s of screens) {
   });
 
   // The same picture hash the native readers use: 9x8 greyscale, one bit per neighbour comparison.
-  const hash = await page.evaluate(async (src) => {
+  const { hash, grid } = await page.evaluate(async (src) => {
     const img = new Image();
     img.src = src;
     await img.decode();
@@ -62,10 +62,18 @@ for (const s of screens) {
     const v = (x, y) => { const i = (y * 9 + x) * 4; return p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114; };
     let bits = "";
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += v(x, y) < v(x + 1, y) ? 1 : 0;
-    return bits.match(/.{4}/g).map((b) => parseInt(b, 2).toString(16)).join("");
+    c.width = 8;
+    c.height = 16;
+    const g2 = c.getContext("2d");
+    g2.imageSmoothingQuality = "high";
+    g2.drawImage(img, 0, 0, 8, 16);
+    const q = g2.getImageData(0, 0, 8, 16).data;
+    let grid = "";
+    for (let i = 0; i < 128; i++) grid += [0, 1, 2].map((k) => q[i * 4 + k].toString(16).padStart(2, "0")).join("");
+    return { hash: bits.match(/.{4}/g).map((b) => parseInt(b, 2).toString(16)).join(""), grid };
   }, "data:image/png;base64," + (await page.screenshot()).toString("base64"));
 
-  all.push({ id: s.id, file, width: 720, height: 1560, takenAt: s.at + ":00+05:30", raw: { lines, labels: (s.labels ?? []).map(([name, c]) => ({ name, c })), hash } });
+  all.push({ id: s.id, file, width: 720, height: 1560, takenAt: s.at + ":00+05:30", raw: { lines, labels: (s.labels ?? []).map(([name, c]) => ({ name, c })), hash, grid } });
 }
 
 await browser.close();

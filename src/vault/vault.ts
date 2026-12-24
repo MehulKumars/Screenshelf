@@ -10,6 +10,7 @@ export interface VaultItem {
   takenAt: number;
   title: string;
   note: string;
+  tint: string;
 }
 
 /** The parts that touch files, keys and the photo library. Tests pass in a stand-in. */
@@ -38,7 +39,7 @@ export class Vault {
   async items(search = ""): Promise<VaultItem[]> {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     const where = words.map(() => "instr(lower(title || ' ' || note || ' ' || body), ?) > 0").join(" AND ") || "1";
-    return this.db.all(`SELECT id, file, mime, width, height, taken_at AS takenAt, title, note FROM vault WHERE ${where} ORDER BY taken_at DESC`, ...words);
+    return this.db.all(`SELECT id, file, mime, width, height, taken_at AS takenAt, title, note, tint FROM vault WHERE ${where} ORDER BY taken_at DESC`, ...words);
   }
 
   /** Moves screenshots in. Returns how many moved; 0 means the person kept the originals and nothing changed. */
@@ -50,8 +51,8 @@ export class Vault {
         if (!shot) continue;
         const { file, mime } = await this.files.seal(shot.assetId);
         const { lastId } = await this.db.run(
-          "INSERT INTO vault (file, mime, width, height, taken_at, title, body, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-          file, mime, shot.width, shot.height, shot.takenAt, shot.title, shot.text, shot.note,
+          "INSERT INTO vault (file, mime, width, height, taken_at, title, body, note, tint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          file, mime, shot.width, shot.height, shot.takenAt, shot.title, shot.text, shot.note, shot.tint,
         );
         added.push({ vaultId: lastId, file, shotId: id, assetId: shot.assetId });
       }

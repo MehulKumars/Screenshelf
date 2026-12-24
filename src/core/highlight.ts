@@ -68,3 +68,20 @@ function wordBox(l: OcrLine, words: string[], i: number): Box {
   const before = words.slice(0, i).join(" ").length + (i ? 1 : 0);
   return { x: l.x + (l.w * before) / total, y: l.y, w: (l.w * words[i]!.length) / total, h: l.h };
 }
+
+/** Joins neighbouring words on a line into one box, so a phrase is marked once and overlapping boxes never cancel out. */
+export function joinBoxes(boxes: Box[], aspect: number): Box[] {
+  const out: Box[] = [];
+  for (const b of [...boxes].sort((p, q) => p.y - q.y || p.x - q.x)) {
+    const last = out.at(-1);
+    // Widths and heights are fractions of different lengths; `aspect` (height over width) makes them comparable.
+    if (last && Math.abs(last.y - b.y) < b.h * 0.5 && b.x - (last.x + last.w) < b.h * aspect * 0.8) {
+      const right = Math.max(last.x + last.w, b.x + b.w);
+      const bottom = Math.max(last.y + last.h, b.y + b.h);
+      last.y = Math.min(last.y, b.y);
+      last.w = right - last.x;
+      last.h = bottom - last.y;
+    } else out.push({ ...b });
+  }
+  return out;
+}

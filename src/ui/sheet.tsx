@@ -1,29 +1,75 @@
-import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from "react-native-gesture-handler";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconButton, T } from "./basics";
-import { useTheme } from "./theme";
+import { scheduleOnRN } from "react-native-worklets";
+import { T } from "./basics";
+import { SPRING, useTheme } from "./theme";
 
-export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
-  const c = useTheme();
-  const insets = useSafeAreaInsets();
+/** A panel that springs up from the bottom and can be flicked away. */
+export function Sheet({ open, title, onClose, children, tall }: { open: boolean; title?: string; onClose: () => void; children: ReactNode; tall?: boolean }) {
+  // Stays mounted until it has finished sliding out.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  if (!mounted) return null;
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Pressable accessibilityLabel="Close" style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} />
-        <View accessibilityViewIsModal style={[s.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + 18 }]}>
-          <View style={s.head}>
-            <T v="heading" accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
-            <IconButton icon="close" label="Close" onPress={onClose} />
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>{children}</ScrollView>
-        </View>
-      </KeyboardAvoidingView>
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Panel open={open} title={title} onClose={onClose} onGone={() => setMounted(false)} tall={tall}>{children}</Panel>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
+function Panel({ open, title, onClose, onGone, children, tall }: { open: boolean; title?: string; onClose: () => void; onGone: () => void; children: ReactNode; tall?: boolean }) {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const keyboard = useReanimatedKeyboardAnimation();
+  const y = useSharedValue(height);
+
+  useEffect(() => {
+    if (open) y.set(withSpring(0, SPRING));
+    else y.set(withTiming(height, { duration: 220 }, (done) => done && scheduleOnRN(onGone)));
+    // Only opening and closing should move it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const drag = Gesture.Pan()
+    .onUpdate((e) => {
+      y.set(e.translationY > 0 ? e.translationY : e.translationY / 8);
+    })
+    .onEnd((e) => {
+      if (e.translationY > 110 || e.velocityY > 900) scheduleOnRN(onClose);
+      else y.set(withSpring(0, SPRING));
+    });
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() + keyboard.height.get() }] }));
+  const shade = useAnimatedStyle(() => ({ opacity: 1 - Math.min(Math.max(y.get() / (height * 0.6), 0), 1) }));
+
+  return (
+    <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }, shade]}>
+        <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
+      </Animated.View>
+      <Animated.View accessibilityViewIsModal style={[s.panel, { backgroundColor: c.raised, maxHeight: height * (tall ? 0.88 : 0.8) }, moved]}>
+        <GestureDetector gesture={drag}>
+          <View style={s.top}>
+            <View style={[s.grip, { backgroundColor: c.soft }]} />
+            {title ? <T v="title" accessibilityRole="header">{title}</T> : null}
+          </View>
+        </GestureDetector>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 24, paddingBottom: insets.bottom + 26 }}>{children}</ScrollView>
+        {/* Fills the gap that opens when the panel is pulled up past its rest. */}
+        <View style={{ position: "absolute", left: 0, right: 0, bottom: -400, height: 400, backgroundColor: c.raised }} />
+      </Animated.View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12, maxHeight: "82%", width: "100%", maxWidth: 640, alignSelf: "center" },
-  head: { flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 8, paddingBottom: 6 },
+  panel: { borderTopLeftRadius: 34, borderTopRightRadius: 34, borderCurve: "continuous", width: "100%", maxWidth: 640, alignSelf: "center" },
+  top: { paddingTop: 10, paddingHorizontal: 24, paddingBottom: 14, gap: 16 },
+  grip: { width: 38, height: 5, borderRadius: 3, alignSelf: "center", opacity: 0.45 },
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,9 +8,9 @@ import { useIndexState, useLoaded, useServices } from "@/state/hooks";
 import { Button, Empty, T, Tap } from "@/ui/basics";
 import { dayOf, plural } from "@/ui/dates";
 import { Icon } from "@/ui/icons";
-import { ScreenTop } from "@/ui/screen-top";
 import { ShotImage } from "@/ui/shot-image";
 import { GUTTER, useTheme } from "@/ui/theme";
+import { TopBar, useTopSpace } from "@/ui/top-bar";
 
 type Picks = ReadonlySet<number>;
 
@@ -17,6 +18,7 @@ type Picks = ReadonlySet<number>;
 export default function Tidy() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const top = useTopSpace();
   const { library } = useServices();
   const { remove } = useActions();
   const { revision } = useIndexState();
@@ -39,12 +41,11 @@ export default function Tidy() {
 
   const nothing = data && !data.duplicates.length && !data.codes.length && !data.tickets.length;
   return (
-    <View style={{ flex: 1 }}>
-      <ScreenTop title="Tidy up" />
-      {nothing ? <Empty title="Nothing to tidy" body="No duplicates, expired codes or old tickets. Favourites, notes and anything in a collection are never suggested." /> : null}
-      <ScrollView contentContainerStyle={{ padding: GUTTER, paddingTop: 8, gap: 34, paddingBottom: insets.bottom + 110 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: top + 12, gap: 40, paddingBottom: insets.bottom + 120 }}>
+        {nothing ? <Empty title="All clear" body="No duplicates, expired codes or old tickets. Favourites, notes and anything in a collection are never suggested." /> : null}
         {data?.duplicates.length ? (
-          <Section title="Duplicates" note="The copy worth keeping comes first and is left unticked.">
+          <Section title="Duplicates" note="The one worth keeping comes first.">
             {data.duplicates.map((g) => <Row key={g[0]!.id} shots={g} picks={picks} onToggle={toggle} caption={(x, i) => (i ? dayOf(x.takenAt) : "Keep")} />)}
           </Section>
         ) : null}
@@ -59,19 +60,20 @@ export default function Tidy() {
           </Section>
         ) : null}
       </ScrollView>
+      <TopBar title="Tidy up" />
       {data && !nothing ? (
-        <View style={[s.foot, { backgroundColor: c.bg, borderColor: c.line, paddingBottom: insets.bottom + 12 }]}>
-          <Button kind="danger" icon="trash" label={picks.size ? `Delete ${plural(picks.size, "screenshot")}` : "Nothing ticked"} disabled={!picks.size} onPress={() => void remove([...picks])} />
+        <View style={{ position: "absolute", left: 14, right: 14, bottom: insets.bottom + 12 }}>
+          <Button kind="danger" label={picks.size ? `Delete ${plural(picks.size, "screenshot")}` : "Nothing ticked"} disabled={!picks.size} onPress={() => void remove([...picks])} />
         </View>
       ) : null}
     </View>
   );
 }
 
-function Section({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function Section({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 12 }}>
-      <View>
+    <View style={{ gap: 16 }}>
+      <View style={{ gap: 2 }}>
         <T v="heading" accessibilityRole="header">{title}</T>
         <T v="small" soft>{note}</T>
       </View>
@@ -83,14 +85,14 @@ function Section({ title, note, children }: { title: string; note: string; child
 function Row({ shots, picks, onToggle, caption }: { shots: Shot[]; picks: Picks; onToggle: (id: number) => void; caption: (shot: Shot, i: number) => string }) {
   const c = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 10, paddingHorizontal: GUTTER }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}>
       {shots.map((x, i) => {
         const on = picks.has(x.id);
         return (
-          <Tap key={x.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${x.title}, ${dayOf(x.takenAt)}`} onPress={() => onToggle(x.id)} style={{ gap: 6 }}>
-            <ShotImage shot={x} badge={false} style={s.image} />
-            <View style={[s.tick, { borderColor: "#ffffff", backgroundColor: on ? c.danger : "#14242a66" }]}>{on ? <Icon name="check" size={15} color={c.dark ? "#33100b" : "#ffffff"} /> : null}</View>
-            <T v="small" soft>{caption(x, i)}</T>
+          <Tap key={x.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${x.title}, ${dayOf(x.takenAt)}`} onPress={() => onToggle(x.id)} style={{ gap: 8 }}>
+            <ShotImage shot={x} style={[s.image, { opacity: on ? 0.42 : 1 }]} />
+            <View style={[s.tick, { borderColor: on ? c.danger : "#ffffffcc", backgroundColor: on ? c.danger : "#00000055" }]}>{on ? <Icon name="check" size={15} color={c.dark ? "#2b0703" : "#ffffff"} /> : null}</View>
+            <T v="small" soft style={{ textAlign: "center" }}>{caption(x, i)}</T>
           </Tap>
         );
       })}
@@ -99,7 +101,6 @@ function Row({ shots, picks, onToggle, caption }: { shots: Shot[]; picks: Picks;
 }
 
 const s = StyleSheet.create({
-  image: { width: 104, height: 184, borderRadius: 10 },
-  tick: { position: "absolute", right: 7, top: 7, width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  foot: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: GUTTER, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  image: { width: 124, height: 214, borderRadius: 18, borderCurve: "continuous" },
+  tick: { position: "absolute", right: 9, top: 9, width: 27, height: 27, borderRadius: 14, borderWidth: 2, alignItems: "center", justifyContent: "center" },
 });

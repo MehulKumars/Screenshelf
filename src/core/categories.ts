@@ -15,15 +15,15 @@ export const CATEGORIES: Category[] = [
   { id: "social", name: "Social", words: "social post" },
   { id: "food", name: "Food", words: "food recipe" },
   { id: "reading", name: "Reading", words: "reading article" },
-  { id: "code", name: "Code and errors", words: "code programming error" },
+  { id: "code", name: "Code", words: "code programming error" },
   { id: "places", name: "Places", words: "map place location" },
   { id: "events", name: "Events", words: "event schedule" },
   { id: "documents", name: "Documents", words: "document" },
-  { id: "logins", name: "Codes and logins", words: "login password code" },
+  { id: "logins", name: "Logins", words: "login password code" },
   { id: "health", name: "Health", words: "health medical" },
-  { id: "media", name: "Music and video", words: "music video" },
+  { id: "media", name: "Media", words: "music video" },
   { id: "games", name: "Games", words: "game" },
-  { id: "other", name: "Everything else", words: "" },
+  { id: "other", name: "Other", words: "" },
 ];
 
 const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));

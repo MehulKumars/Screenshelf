@@ -1,0 +1,38 @@
+name: Build the Android app
+description: Builds a release APK for one processor type and checks that it cannot go online
+inputs:
+  architecture:
+    description: arm64-v8a for phones, x86_64 for emulators
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: gradle/actions/setup-gradle@v4
+    - run: npm ci
+      shell: bash
+    - run: npx expo prebuild --platform android --no-install
+      shell: bash
+    - name: Build
+      shell: bash
+      working-directory: android
+      run: ./gradlew :app:assembleRelease --build-cache -PreactNativeArchitectures=${{ inputs.architecture }}
+    - name: Confirm the app cannot go online
+      shell: bash
+      run: |
+        apk=android/app/build/outputs/apk/release/app-release.apk
+        tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+        "$tool/aapt2" dump permissions "$apk" > permissions.txt
+        echo "Size: $(du -h "$apk" | cut -f1)"
+        unzip -lv "$apk" | sort -k3 -n -r | head -25
+        if grep -q "android.permission.INTERNET'" permissions.txt; then
+          echo "::error::The release build asks for internet access"
+          exit 1
+        fi

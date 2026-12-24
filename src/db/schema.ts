@@ -23,6 +23,7 @@ const MIGRATIONS: string[] = [
     sensitive TEXT,
     has_link INTEGER NOT NULL DEFAULT 0,
     hash TEXT NOT NULL DEFAULT '',
+    tint TEXT NOT NULL DEFAULT '',
     -- when it disappeared from the phone; kept for a while in case it comes back
     away_at INTEGER
   );
@@ -74,7 +75,8 @@ const MIGRATIONS: string[] = [
     taken_at INTEGER NOT NULL,
     title TEXT NOT NULL,
     body TEXT NOT NULL,
-    note TEXT NOT NULL DEFAULT ''
+    note TEXT NOT NULL DEFAULT '',
+    tint TEXT NOT NULL DEFAULT ''
   );
 
   CREATE TABLE searches (q TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;

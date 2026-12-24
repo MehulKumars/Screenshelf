@@ -15,7 +15,6 @@ const seen = async (t) => { await p.getByText(t).locator("visible=true").first()
 await p.goto("http://localhost:4173/");
 await step("1-reading-bar", async () => { await p.getByText("Allow photo access").click(); await p.getByText(/^Read \d+ of/).waitFor(); });
 await p.waitForTimeout(3000);
-const tile = (name) => p.getByRole("button", { name }).or(p.getByRole("img", { name })).or(p.locator(`[aria-label*="${name}"]`)).first();
 await step("2-select", async () => { const t = p.locator('[aria-label^="Paper Lanterns"] >> visible=true').first(); const bx = await t.boundingBox(); await p.mouse.move(bx.x + 40, bx.y + 60); await p.mouse.down(); await p.waitForTimeout(500); await p.mouse.up(); await seen("1 selected"); await p.locator('[aria-label^="Milestone review"] >> visible=true').first().click(); await seen("2 selected"); });
 await step("3-add-to-new-collection", async () => { await p.getByRole("button", { name: "Add to a collection" }).click(); await p.getByPlaceholder("New collection").fill("December"); await p.getByText("Create", { exact: true }).click(); await seen("Added to December"); });
 await step("4-collection-listed", async () => { await p.getByRole("tab", { name: "Collections" }).click(); await seen("December"); await seen("2 screenshots"); });

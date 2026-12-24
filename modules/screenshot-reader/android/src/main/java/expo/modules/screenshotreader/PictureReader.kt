@@ -52,7 +52,7 @@ internal class PictureReader : Closeable {
       BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleFor(maxOf(width, height), 640) })
     } ?: throw IOException("Could not decode image")
     try {
-      return mapOf("lines" to lines, "labels" to if (labels) label(small) else emptyList<Any>(), "hash" to hash(small))
+      return mapOf("lines" to lines, "labels" to if (labels) label(small) else emptyList<Any>(), "hash" to hash(small), "grid" to colours(small))
     } finally {
       small.recycle()
     }
@@ -146,6 +146,26 @@ internal class PictureReader : Closeable {
       out.append("%02x".format(bits))
     }
     return out.toString()
+  }
+
+  /** Average colour of each cell in a grid 8 wide and 16 high. */
+  private fun colours(bitmap: Bitmap): String {
+    val w = 8 * CELL
+    val h = 16 * CELL
+    val scaled = Bitmap.createScaledBitmap(bitmap, w, h, true)
+    val pixels = IntArray(w * h)
+    scaled.getPixels(pixels, 0, w, 0, 0, w, h)
+    if (scaled !== bitmap) scaled.recycle()
+    val sums = Array(8 * 16) { IntArray(3) }
+    for (y in 0 until h) for (x in 0 until w) {
+      val p = pixels[y * w + x]
+      val cell = sums[y / CELL * 8 + x / CELL]
+      cell[0] += p shr 16 and 0xFF
+      cell[1] += p shr 8 and 0xFF
+      cell[2] += p and 0xFF
+    }
+    val n = CELL * CELL
+    return sums.joinToString("") { "%02x%02x%02x".format(it[0] / n, it[1] / n, it[2] / n) }
   }
 
   private fun <T> open(resolver: ContentResolver, uri: Uri, use: (java.io.InputStream) -> T): T =

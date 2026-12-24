@@ -1,6 +1,7 @@
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 const shapes = {
+  wall: <><Rect x="3.5" y="4" width="7.200" height="9.500" rx="2" /><Rect x="13.300" y="4" width="7.200" height="5.500" rx="2" /><Rect x="3.500" y="16.300" width="7.200" height="3.700" rx="1.600" /><Rect x="13.300" y="12.300" width="7.200" height="7.700" rx="2" /></>,
   search: <><Circle cx="10.5" cy="10.5" r="6.5" /><Path d="M15.5 15.5L21 21" /></>,
   library: <><Rect x="4" y="5" width="4.5" height="12" rx="1.2" /><Rect x="10.5" y="3" width="4.5" height="14" rx="1.2" /><Path d="M17.5 6.2l3 10.6M3 20.5h18" /></>,
   folder: <Path d="M3.5 7.5a2 2 0 012-2h4l2 2.5h7a2 2 0 012 2v7.5a2 2 0 01-2 2h-13a2 2 0 01-2-2z" />,

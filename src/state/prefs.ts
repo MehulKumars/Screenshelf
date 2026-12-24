@@ -11,7 +11,7 @@ export interface PrefValues {
   blurPrivate: boolean;
   hindi: boolean;
   allowCloud: boolean;
-  columns: 2 | 3 | 4;
+  columns: 2 | 3 | 4 | 5;
 }
 
 const DEFAULTS: PrefValues = { welcomed: false, theme: "system", lock: false, hidePreview: false, blurPrivate: true, hindi: false, allowCloud: true, columns: 3 };
