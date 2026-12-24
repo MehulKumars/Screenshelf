@@ -1,3 +1,4 @@
+import { dateFromFilename } from "@/core/apps";
 import { understand } from "@/core/understand";
 import type { RawAnalysis, Understanding } from "@/core/types";
 import type { Library } from "@/db/library";
@@ -103,7 +104,7 @@ export class Indexer {
     const folders = JSON.parse((await this.library.setting("folders")) ?? "[]") as string[];
     const found = await this.source.list({ everything: access === "limited", folders });
     const before = this.state.total;
-    const added = await this.library.addFound(found.map((f) => ({ assetId: f.id, uri: f.uri, filename: f.filename, width: f.width, height: f.height, takenAt: f.takenAt })));
+    const added = await this.library.addFound(found.map((f) => ({ assetId: f.id, uri: f.uri, filename: f.filename, width: f.width, height: f.height, takenAt: dateFromFilename(f.filename) ?? f.takenAt })));
     const hidden = await this.library.hideMissing(new Set(found.map((f) => f.id)));
     await this.library.requeue("outdated");
     if (added || hidden || before === 0) await this.refresh();

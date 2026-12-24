@@ -34,7 +34,7 @@ const config: ExpoConfig = {
   },
   web: { output: "single", bundler: "metro" },
   plugins: [
-    "expo-router",
+    ["expo-router", { asyncRoutes: false }],
     ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 120, backgroundColor: "#eef1f2", dark: { image: "./assets/splash.png", backgroundColor: "#172126" } }],
     ["expo-sqlite", { useSQLCipher: true, enableFTS: true }],
     [

@@ -12,6 +12,19 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.apps.messaging": "Messages", "com.github.android": "GitHub", "com.valvesoftware.android.steam.community": "Steam",
 };
 
+/**
+ * When a screenshot was taken, from names like "Screenshot_20260812-101500" and "Screenshot_2026-08-12-10-15-00". Files
+ * moved over from an old phone often lose their real date and would otherwise all appear to be from the day they were copied.
+ */
+export function dateFromFilename(filename: string, now = Date.now()): number | null {
+  const m = /screenshot[_ -]?(20\d\d)-?(\d\d)-?(\d\d)[_ -]?(\d\d)-?(\d\d)-?(\d\d)/i.exec(filename);
+  if (!m) return null;
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) return null;
+  const t = new Date(y, mo - 1, d, h, mi, s).getTime();
+  return t > now + 86_400_000 ? null : t;
+}
+
 const NOT_AN_APP = /^(?:\d+|one ui home|system ui|launcher|home|gallery|screenshot|edit|edited|copy)$/i;
 
 /**

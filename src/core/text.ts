@@ -52,7 +52,7 @@ export const INTERFACE_WORDS = new Set(
     "am pm mon tue wed thu fri sat sun monday tuesday wednesday thursday friday saturday sunday jan feb mar apr jun jul aug sep oct nov " +
     "dec january february march april june july august september october november december new all app apps page tap click swipe " +
     "see show hide update updated download install add remove yes no help support learn read min mins hour hours day days ago https " +
-    "http www com org net html info use using used make made time date total item items number name"
+    "http www com org net html info use using used make made time date total item items number name write call questions amount due valid minutes anyone please send sent receive received"
   ).split(" "),
 );
 

@@ -23,7 +23,7 @@ const files = {
   // Android crops adaptive icons to the middle two thirds, so the art sits in a wider canvas.
   "icon-foreground.png": [1024, svg(art(colour), "-150 -150 1324 1324")],
   "icon-mono.png": [1024, svg(art(mono), "-150 -150 1324 1324")],
-  "splash.png": [480, svg(`<rect x="112" y="112" width="800" height="800" rx="190" fill="#0e5561"/>${art(colour)}`, "112 112 800 800")],
+  "splash.png": [480, svg(`<rect x="92" y="92" width="840" height="840" rx="200" fill="#0e5561"/>${art(colour)}`, "92 92 840 840")],
 };
 
 const browser = await chromium.launch();

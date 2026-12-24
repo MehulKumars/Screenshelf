@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appFromFilename } from "@/core/apps";
+import { appFromFilename, dateFromFilename } from "@/core/apps";
 import { extractEntities, findSensitive, luhn, verhoeff } from "@/core/entities";
 import { cleanLines } from "@/core/lines";
 import { findDuplicates, hashDistance } from "@/core/similar";
@@ -57,6 +57,7 @@ describe("details", () => {
   it("pulls out links, addresses, numbers and amounts", () => {
     expect(kinds("Visit https://example.com/a?b=1, or mail hi@example.com")).toEqual(["email hi@example.com", "link https://example.com/a?b=1"]);
     expect(kinds("Call +91 98111 04527 now")).toEqual(["phone +91 98111 04527"]);
+    expect(kinds("Toll free 1800 555 0142")).toEqual(["phone 1800 555 0142"]);
     expect(kinds("Total ₹1,24,990.00 or Rs. 500")).toEqual(["amount ₹1,24,990.00", "amount Rs. 500"]);
     expect(kinds("pay rohan@okaxis")).toEqual(["upi rohan@okaxis"]);
   });
@@ -72,6 +73,14 @@ describe("app names from filenames", () => {
     ["Screenshot_20260812_101500_Google Pay.jpg", "Google Pay"], ["Screenshot_2026-08-12-10-15-00-123_com.unknown.thing.jpg", null], ["Screenshot_20260812-101500_One UI Home.jpg", null],
     ["IMG_0042.PNG", null],
   ])("%s", (f, app) => expect(appFromFilename(f)).toBe(app));
+});
+
+describe("dates from filenames", () => {
+  const at = new Date(2026, 7, 12, 10, 15, 0).getTime();
+  it.each([
+    ["Screenshot_20260812-101500_WhatsApp.jpg", at], ["Screenshot_2026-08-12-10-15-00-123_com.whatsapp.jpg", at], ["Screenshot_20260812_101500.png", at],
+    ["Screenshot 2026-08-12 101500.png", at], ["Screenshot_20261399-101500.png", null], ["Screenshot (12).png", null], ["IMG_20260812_101500.jpg", null], ["Screenshot_20990101-000000.png", null],
+  ])("%s", (f, t) => expect(dateFromFilename(f, at + 1000)).toBe(t));
 });
 
 describe("recogniser clean-up", () => {

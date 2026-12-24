@@ -63,7 +63,7 @@ export function extractEntities(text: string): Entity[] {
   if (code) add("code", code);
   for (const m of rest.matchAll(PHONE)) {
     const n = digits(m[0]);
-    const indian = /^(?:91)?[6-9]\d{9}$/.test(n);
+    const indian = /^(?:91)?[6-9]\d{9}$|^1800\d{6,7}$/.test(n);
     if (indian || (/^\+|\(/.test(m[0].trim()) && n.length >= 10 && n.length <= 13)) add("phone", m[0]);
   }
   return [...out.values()].slice(0, 24);

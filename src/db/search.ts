@@ -92,6 +92,19 @@ export class Searcher {
     return { results: [...results.filter((r) => r.direct), ...results.filter((r) => !r.direct)], groups, corrected };
   }
 
+  /** Other screenshots that share this one's most telling tags. */
+  async similar(id: number, tags: string[], limit = 12): Promise<Shot[]> {
+    const useful = tags.filter((t) => t !== "link" && t !== "phone number").slice(0, 6);
+    if (!useful.length) return [];
+    const match = useful.map((t) => `{title tags body} : ${quote(t)}`).join(" OR ");
+    const rows = await this.db.all<ShotRow>(
+      `SELECT ${SHOT_COLUMNS} FROM shots_fts f JOIN shots s ON s.id = f.rowid
+       WHERE shots_fts MATCH ? AND s.id <> ? AND s.away_at IS NULL ORDER BY bm25(shots_fts, ${COLUMN_WEIGHTS}) LIMIT ?`,
+      match, id, limit,
+    );
+    return rows.map(toShot);
+  }
+
   /** Adds near spellings for words the library does not contain, whether the typo is in the search or in the recognised text. */
   private async fixSpelling(groups: TermGroup[]): Promise<Pick<SearchOutcome, "groups" | "corrected">> {
     const corrected: SearchOutcome["corrected"] = [];
