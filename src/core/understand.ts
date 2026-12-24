@@ -99,7 +99,12 @@ export function chooseTitle(lines: OcrLine[], fallback: string): string {
   const headline = best.h >= median * 1.15;
   const size = typeSize(best);
   // Other readers give every line in one type the same height, letters hanging below or not.
-  const sameType = (l: OcrLine) => Math.abs(l.h - best.h) < best.h * 0.04 || Math.abs(typeSize(l) - size) < size * 0.25;
+  const sameType = (l: OcrLine) => {
+    const h = l.h / best.h;
+    // Beyond this, no difference in letters explains it: the line is simply smaller, like the company under a headline.
+    if (h < 0.72 || h > 1.38) return false;
+    return Math.abs(h - 1) < 0.04 || Math.abs(typeSize(l) - size) < size * 0.25;
+  };
   for (const l of lines.slice(lines.indexOf(best) + 1)) {
     const gap = l.y - (last.y + last.h);
     if (gap > best.h * 0.9 || !sameType(l) || Math.abs(l.x - best.x) > 0.05) break;

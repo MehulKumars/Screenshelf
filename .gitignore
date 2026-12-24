@@ -13,3 +13,4 @@ dist/
 coverage/
 e2e/output/
 expo-env.d.ts
+demo-out/

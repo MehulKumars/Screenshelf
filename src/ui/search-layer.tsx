@@ -47,6 +47,8 @@ export function SearchLayer({ text, onText }: { text: string; onText: (t: string
     const wait = setTimeout(async () => {
       const outcome = await searcher.search(query);
       const lines = await library.linesFor(outcome.results.slice(0, EAGER).map((r) => r.shot.id));
+      // Halfway through a word there is often no match yet. Saying so would only flash at someone who is still typing.
+      if (!outcome.results.length) await new Promise((r) => setTimeout(r, 380));
       if (mine !== turn.current) return; // Something newer was typed.
       setFound({ ...outcome, text, query, highlights: new Map([...lines].map(([id, l]) => [id, highlight(l, outcome.groups)])) });
     }, 45);
@@ -54,9 +56,11 @@ export function SearchLayer({ text, onText }: { text: string; onText: (t: string
   }, [text, anyDateFor, searcher, library, revision]);
 
   const typed = !isEmptyQuery(parseQuery(text));
+  // The last results stay up while more of the same search is typed, but never for a different one.
+  const current = found && (text.startsWith(found.text) || found.text.startsWith(text));
   return (
     <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(140)} style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}>
-      {typed ? found ? <Results found={found} onAnyDate={() => setAnyDateFor(text)} /> : null : <Ideas onPick={onText} />}
+      {typed ? current ? <Results found={found} onAnyDate={() => setAnyDateFor(text)} /> : null : <Ideas onPick={onText} />}
     </Animated.View>
   );
 }

@@ -32,6 +32,10 @@ describe("titles", () => {
     expect(chooseTitle([line("Your electricity bill for", 0.13, 0.0285, 0.62), line("November", 0.166, 0.022, 0.27), ...rest], "")).toBe("Your electricity bill for November");
     expect(chooseTitle([line("Milestone review with", 0.13, 0.022, 0.6), line("publisher", 0.163, 0.0285, 0.27), ...rest], "")).toBe("Milestone review with publisher");
   });
+  it("stops at the smaller line when every box is a full line high", () => {
+    const lines = [line("Your electricity bill for", 0.0851, 0.0359, 0.7), line("November", 0.1264, 0.0359, 0.3), line("Yamuna Power Limited", 0.1861, 0.0218, 0.4), line("Amount due", 0.2613, 0.0218, 0.2)];
+    expect(chooseTitle(lines, "")).toBe("Your electricity bill for November");
+  });
   it("does not swallow the smaller line under a headline", () => {
     const lines = [line("Milestone review", 0.13, 0.022, 0.5), line("Tuesday, 29 December", 0.16, 0.019, 0.4), line("Agenda", 0.3, 0.014, 0.2), line("Trailer schedule", 0.34, 0.011, 0.3)];
     expect(chooseTitle(lines, "")).toBe("Milestone review");

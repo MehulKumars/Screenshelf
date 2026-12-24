@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, StyleSheet, TextInput, View } from "react-native";
 import { CATEGORIES, category } from "@/core/categories";
 import type { Entity, EntityKind } from "@/core/types";
@@ -11,6 +11,22 @@ import { dayOf } from "./dates";
 import { Icon, type IconName } from "./icons";
 import { Sheet } from "./sheet";
 import { CATEGORY_COLOURS, type, useTheme } from "./theme";
+
+/**
+ * Copies, and remembers what was copied for a moment so its own button can say so. The usual message at the bottom of the
+ * screen is behind this sheet, where nobody would see it.
+ */
+function useCopy() {
+  const actions = useActions();
+  const [copied, setCopied] = useState<string>();
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(undefined), 1600);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = (text: string, what: string) => void actions.copy(text, what).then((ok) => ok && setCopied(text));
+  return { copied, copy };
+}
 
 /** Everything known about one screenshot, and the means to correct it. */
 export function Details({ shot, open, onClose, onLeave }: { shot?: ShotDetail; open: boolean; onClose: () => void; onLeave: () => void }) {
@@ -25,7 +41,7 @@ function Content({ shot, onLeave }: { shot: ShotDetail; onLeave: () => void }) {
   const c = useTheme();
   const router = useRouter();
   const { library, indexer } = useServices();
-  const actions = useActions();
+  const { copied, copy } = useCopy();
   const [adding, setAdding] = useState(false);
   const [filing, setFiling] = useState(false);
   const change = async (job: Promise<unknown>) => {
@@ -73,7 +89,7 @@ function Content({ shot, onLeave }: { shot: ShotDetail; onLeave: () => void }) {
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <T v="heading" accessibilityRole="header" style={{ flex: 1 }}>Text on it</T>
-            <Tap hitSlop={12} onPress={() => void actions.copy(shot.text, "Text")}><T v="strong">Copy</T></Tap>
+            <Tap hitSlop={12} accessibilityLiveRegion="polite" onPress={() => copy(shot.text, "Text")}><T v="strong">{copied ? "Copied" : "Copy"}</T></Tap>
           </View>
           <T selectable soft style={{ color: c.soft }}>{shot.text}</T>
         </View>
@@ -108,21 +124,23 @@ const FOUND: Record<Exclude<EntityKind, "amount">, { icon: IconName; what: strin
 /** Links, numbers and codes spotted on the screenshot, ready to use. */
 function Found({ entities }: { entities: Entity[] }) {
   const c = useTheme();
-  const actions = useActions();
+  const { copied, copy } = useCopy();
   const useful = entities.filter((e): e is Entity & { kind: keyof typeof FOUND } => e.kind !== "amount").slice(0, 6);
   if (!useful.length) return null;
   return (
     <View style={[s.found, { backgroundColor: c.raised2 }]}>
       {useful.map((e) => {
         const f = FOUND[e.kind];
-        const copy = () => void actions.copy(e.value, f.what);
+        const take = () => copy(e.value, f.what);
+        const done = copied === e.value;
         return (
           <View key={e.kind + e.value} style={s.foundRow}>
-            <Tap depth={0.02} onPress={f.open ? () => Linking.openURL(f.open!(e.value)).catch(copy) : copy} style={s.foundMain}>
+            <Tap depth={0.02} onPress={f.open ? () => Linking.openURL(f.open!(e.value)).catch(take) : take} style={s.foundMain}>
               <Icon name={f.icon} size={20} color={c.ink} />
               <T v="strong" numberOfLines={1} style={{ flex: 1 }}>{e.value}</T>
+              {done && !f.open ? <T v="small" soft>Copied</T> : null}
             </Tap>
-            {f.open ? <IconButton icon="copy" label={`Copy ${e.value}`} size={19} color={c.soft} onPress={copy} /> : null}
+            {f.open ? <IconButton icon={done ? "check" : "copy"} label={done ? "Copied" : `Copy ${e.value}`} size={19} color={done ? c.ink : c.soft} onPress={take} /> : null}
           </View>
         );
       })}

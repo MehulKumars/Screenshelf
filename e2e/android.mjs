@@ -330,8 +330,14 @@ await step("the library on disk is unreadable without the key", async () => {
 
 await step("asks for the PIN after a restart, then remembers everything", async () => {
   sh(`am force-stop ${APP}`);
+  await sleep(1500); // Android finishes closing it in its own time, and can close a copy started too soon along with it.
+  const from = sh("date '+%m-%d %H:%M:%S.000'").trim();
   const t = /TotalTime: (\d+)/.exec(sh(`am start -W -n ${APP}/.MainActivity`))?.[1];
   await sleep(4000);
+  if (/launcher/i.test(front().seen)) {
+    const why = sh(`logcat -d -v time -t '${from}'`).split("\n").filter((l) => /screenshelf/i.test(l) && /Activity|am_|wm_|Process|DEBUG|AndroidRuntime|ReactNative|killing|died/i.test(l));
+    throw new Error(`the app is not in front after starting:\n${why.slice(0, 40).map((l) => `      ${l.slice(0, 260)}`).join("\n")}`);
+  }
   if (screen().some((n) => /\d+ screenshots/.test(n.words))) throw new Error("the library was visible before unlocking");
   await enterPin();
   await waitFor(/\d+ screenshots/, 30);
