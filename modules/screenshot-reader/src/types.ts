@@ -31,4 +31,6 @@ export interface ScreenshotReader {
   read(id: string, options: ReadOptions): Promise<RawAnalysis>;
   /** Copies the original to a file we own and returns its MIME type. */
   copyToFile(id: string, destination: string): Promise<string>;
+  /** Android only: white clock and battery icons for dark screens, or dark ones for light screens. */
+  setLightClock?(on: boolean): Promise<void>;
 }

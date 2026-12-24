@@ -1,7 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -17,6 +16,7 @@ import { useActions } from "@/state/actions";
 import { useIndexState, useLoaded, useServices } from "@/state/hooks";
 import { measure, type OpenViewer, type Rect, setViewerShowing, tiles, type Viewer, ViewerContext } from "@/state/viewer";
 import { IconButton, T, Tap } from "./basics";
+import { Clock } from "./clock";
 import { dayOf } from "./dates";
 import { Details } from "./details";
 import { Icon, type IconName } from "./icons";
@@ -43,7 +43,7 @@ export function ViewerHost({ children }: { children: ReactNode }) {
       <View style={{ flex: 1 }} aria-hidden={open}>{children}</View>
       {shown ? (
         <ThemeContext value={themes.dark}>
-          <StatusBar style="light" />
+          <Clock light />
           <Stage key={shown.turn} {...shown.what} onGone={() => setShown(undefined)} />
         </ThemeContext>
       ) : null}

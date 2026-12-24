@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Linking, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from "react-native-reanimated";
@@ -8,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { askForPhotos } from "@/platform/photos";
 import { usePrefs } from "@/state/hooks";
 import { Button, T, Tap } from "./basics";
+import { Clock } from "./clock";
 import { Icon } from "./icons";
 import { MARK, SPRING, ThemeContext, themes, type } from "./theme";
 
@@ -61,7 +61,7 @@ export function Welcome() {
 
   return (
     <ThemeContext value={themes.dark}>
-      <StatusBar style="light" />
+      <Clock light />
       <View style={{ flex: 1, backgroundColor: "#000000", overflow: "hidden" }}>
         <Animated.View style={[{ position: "absolute", top: height * 0.5 - tile * 3.72, alignSelf: "center", flexDirection: "row", gap: 9 }, sway]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {WALL.map((column, x) => (

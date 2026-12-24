@@ -79,6 +79,12 @@ async function goHome() {
     await sleep(800);
   }
 }
+/** White clock on a white screen is unreadable, and so is the reverse. Collected along the way and judged at the end. */
+const clocks = [];
+function clockIs(wanted, where) {
+  const flags = new RegExp(`Window #\\d+ Window\\{\\S+ u0 ${APP}/[^]*?apr=([^\\n]*)`).exec(sh("dumpsys window windows"))?.[1];
+  clocks.push({ where, wanted, is: flags?.includes("LIGHT_STATUS_BARS") ? "dark" : "light" });
+}
 const swipeUp = () => sh("input swipe 500 1500 500 700 250");
 
 const results = [];
@@ -144,6 +150,7 @@ await step("opens to the welcome screen", async () => {
   const t = /TotalTime: (\d+)/.exec(sh(`am start -W -n ${APP}/.MainActivity`))?.[1];
   await waitFor("Allow photo access", 60);
   picture("welcome");
+  clockIs("light", "welcome");
   return `cold start ${t} ms`;
 });
 if (!results[0].ok) {
@@ -161,6 +168,7 @@ await step(`finds and reads all ${files.length} screenshots`, async () => {
   }
   await sleep(800);
   picture("wall");
+  clockIs("dark", "library");
   const took = Date.now() - t;
   const lines = sh("logcat -d -s ScreenshotReader:D -v raw").split("\n").filter((l) => l.includes("latin="));
   const sum = (k) => Math.round(lines.reduce((n, l) => n + Number(new RegExp(` ${k}=(\\d+)`).exec(l)?.[1] ?? 0), 0) / Math.max(lines.length, 1));
@@ -212,14 +220,7 @@ await step("opens a screenshot and finds the address on it", async () => {
   await waitFor("Copy text");
   await sleep(900);
   picture("viewer");
-  const bars = () => new RegExp(`Window #\\d+ Window\\{\\S+ u0 ${APP}/[^]*?apr=([^\\n]*)`).exec(sh("dumpsys window windows"))?.[1] ?? "none";
-  const clock = [];
-  for (let i = 0; i < 5; i++) {
-    clock.push(bars());
-    await sleep(500);
-  }
-  console.log(`      status bar: ${clock.join(" | ")}`);
-  picture("viewer-later");
+  clockIs("light", "viewer"); // Always dark.
   await tap(/\. Details$/);
   await waitFor("help@yamunapower");
   await sleep(500);
@@ -253,6 +254,7 @@ await step("opens the vault with the phone's PIN and puts the screenshot back", 
   await tap(/^Shelf$/);
   await sleep(1200);
   picture("shelf");
+  clockIs("dark", "shelf, after the viewer closed");
   for (let i = 0; i < 8 && !screen().some((n) => n.words.startsWith("Vault.")); i++) {
     swipeUp();
     await sleep(500);
@@ -305,6 +307,11 @@ await step("app lock does not lock the moment it is turned on", async () => {
   sh(`input tap ${row.x} ${row.y}`);
   await enterPin();
   await waitFor("Hide in app switcher");
+});
+
+await step("the clock is readable on every screen", async () => {
+  const wrong = clocks.filter((c) => c.is !== c.wanted);
+  if (wrong.length || clocks.length < 4) throw new Error(JSON.stringify(clocks));
 });
 
 await step("the library on disk is unreadable without the key", async () => {

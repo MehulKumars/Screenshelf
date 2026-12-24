@@ -4,9 +4,11 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.core.view.WindowCompat
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -85,6 +87,12 @@ class ScreenshotReaderModule : Module() {
         context.contentResolver.getType(uri) ?: "image/png"
       }
     }
+
+    AsyncFunction("setLightClock") { on: Boolean ->
+      appContext.currentActivity?.window?.let {
+        WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = !on
+      }
+    }.runOnQueue(Queues.MAIN)
 
     OnDestroy { reader.close() }
   }

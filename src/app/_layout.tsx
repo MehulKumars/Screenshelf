@@ -3,7 +3,6 @@ import * as MediaLibrary from "expo-media-library";
 import { Stack } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState, Platform, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -14,6 +13,7 @@ import { getServices, type Services } from "@/state/services";
 import { useLock } from "@/state/use-lock";
 import { ActionsHost } from "@/ui/actions-host";
 import { Button, Empty } from "@/ui/basics";
+import { Clock } from "@/ui/clock";
 import { LockScreen } from "@/ui/lock-screen";
 import { ThemeContext, themes } from "@/ui/theme";
 import { ViewerHost } from "@/ui/viewer";
@@ -105,7 +105,7 @@ function App() {
 
   return (
     <ThemeContext value={c}>
-      <StatusBar style={c.dark ? "light" : "dark"} />
+      <Clock light={c.dark} />
       {locked ? (
         // Nothing underneath is drawn while locked, so there is nothing to peek at.
         <LockScreen onUnlock={() => unlock("Unlock your screenshots")} />
