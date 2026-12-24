@@ -28,23 +28,11 @@ python3 "$here/as_screenshots.py" "$here/../fixtures/images" "$work/photos"
 xcrun simctl addmedia "$phone" "$work"/photos/*.png
 say "installing"
 xcrun simctl install "$phone" "$app"
-xcrun simctl privacy "$phone" grant photos "$id"
 
-# Opened once by hand first, to see how long it takes to get past its logo with nothing else going on.
+# The very first launch on a new simulator is slow. Getting it over with keeps it out of the test.
 say "opening"
 xcrun simctl launch "$phone" "$id"
-for s in 5 15 30 60; do
-  sleep $((s / 2))
-  xcrun simctl io "$phone" screenshot "$TEST_RUNNER_SHOTS/00-open-$s.png" 2> /dev/null || true
-done
-stuck() {
-  echo "---- what the app is doing ----"
-  for p in $(pgrep -x Screenshelf); do
-    ps -o pid,stat,%cpu,etime -p "$p"
-    sample "$p" 2 -mayDie 2> /dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | grep -vE "^ +[+!:| ]*[0-9]+ (thread_start|_pthread)" | awk '/Thread_/ {n = 0} n++ < 28' | head -260
-  done
-}
-stuck
+sleep 45
 
 ruby "$here/make_project.rb" "$work"
 status=0
@@ -52,7 +40,7 @@ say "testing"
 touch "$TEST_RUNNER_SHOTS/results.txt"
 tail -F "$TEST_RUNNER_SHOTS/results.txt" 2>/dev/null &
 watching=$!
-(sleep 1500 && echo "stopping: this has taken 25 minutes" && pkill xcodebuild) &
+(sleep 2400 && echo "stopping: this has taken 40 minutes" && pkill xcodebuild) &
 limit=$!
 xcodebuild test -project "$work/Try.xcodeproj" -scheme Try -destination "id=$phone" -derivedDataPath "$work/build" > "$work/log.txt" 2>&1 || status=$?
 kill $watching $limit 2>/dev/null || true

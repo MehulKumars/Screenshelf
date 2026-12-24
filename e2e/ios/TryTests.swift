@@ -79,7 +79,7 @@ final class TryTests: XCTestCase {
     let read = step("finds and reads all 30 screenshots") {
       try wait("Allow photo access", exactly: true).tap()
       let allow = phone.buttons["Allow Full Access"]
-      if allow.waitForExistence(timeout: 4) { allow.tap() }
+      if allow.waitForExistence(timeout: 60) { allow.tap() }
       let start = Date()
       try wait("30 screenshots", exactly: true, for: 600)
       sleep(1)

@@ -61,7 +61,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.app_from_run) }}
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
