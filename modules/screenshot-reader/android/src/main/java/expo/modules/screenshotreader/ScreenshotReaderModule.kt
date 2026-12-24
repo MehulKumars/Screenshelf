@@ -34,7 +34,8 @@ class ReadOptions : Record {
 
 class ImageGoneException(id: String) : CodedException("ERR_IMAGE_GONE", "Image $id is no longer on this device", null)
 
-class UnreadableImageException(id: String, cause: Throwable) : CodedException("ERR_UNREADABLE", "Could not read image $id", cause)
+class UnreadableImageException(id: String, cause: Throwable) :
+  CodedException("ERR_UNREADABLE", "Could not read image $id: ${generateSequence(cause) { it.cause }.last()}", cause)
 
 class ScreenshotReaderModule : Module() {
   private val context: Context

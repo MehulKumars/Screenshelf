@@ -139,7 +139,12 @@ await step(`finds and reads all ${files.length} screenshots`, async () => {
   return `about ${((Date.now() - t) / files.length).toFixed(0)} ms each on this emulator`;
 });
 
-await step("dates come from the filenames", () => waitFor(/Yesterday|Earlier in|December/));
+await step("dates come from the filenames", async () => void (await waitFor(/Yesterday|Earlier in|December/)));
+
+if (!results.at(-2).ok) {
+  whatHappened();
+  process.exit(1); // Every other check needs the text.
+}
 
 await step("reads Hindi", async () => {
   for (let i = 0; i < 4; i++) {

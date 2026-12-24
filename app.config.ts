@@ -2,6 +2,16 @@ import type { ExpoConfig } from "expo/config";
 
 /** The one place the app's name is set. */
 const NAME = "Screenshelf";
+/**
+ * ML Kit finds its own parts by name while running, which the code shrinker cannot see. Without these it removes them, and
+ * every screenshot fails to read in release builds only.
+ */
+const KEEP_ML_KIT = `
+-keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+`;
 /** Cannot be changed once the app is in a store. */
 const APP_ID = "com.mehulkumars.screenshelf";
 
@@ -56,7 +66,7 @@ const config: ExpoConfig = {
     ["expo-local-authentication", { faceIDPermission: `${NAME} uses Face ID to unlock your screenshots.` }],
     ["expo-secure-store", { configureAndroidBackup: false, faceIDPermission: false }],
     "expo-background-task",
-    ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, useLegacyPackaging: false } }],
+    ["expo-build-properties", { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, useLegacyPackaging: false, extraProguardRules: KEEP_ML_KIT } }],
     "./plugins/with-offline-release",
   ],
   experiments: { typedRoutes: true, reactCompiler: true },

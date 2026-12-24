@@ -52,7 +52,7 @@ export default function Home() {
   const wall = useAnimatedStyle(() => ({ opacity: 1 - at.get(), transform: [{ scale: 1 - at.get() * 0.03 }] }));
   const shelf = useAnimatedStyle(() => ({ opacity: at.get(), transform: [{ scale: 0.97 + at.get() * 0.03 }] }));
   const done = index.total - index.waiting;
-  const note = index.waiting && index.total ? (index.paused ? `Paused at ${count(done)} of ${count(index.total)}` : `Reading ${count(done)} of ${count(index.total)}`) : plural(index.total, "screenshot");
+  const note = index.waiting && index.total ? (index.paused ? `Paused at ${count(done)} of ${count(index.total)}` : `Reading ${count(done)} of ${count(index.total)}`) : index.unreadable ? `${plural(index.total, "screenshot")}, ${count(index.unreadable)} could not be read` : plural(index.total, "screenshot");
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>

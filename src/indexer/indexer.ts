@@ -125,7 +125,8 @@ export class Indexer {
           try {
             const raw = await this.source.read(shot.assetId);
             done.push({ id: shot.id, hash: raw.hash, result: understand({ raw, width: shot.width, height: shot.height, filename: shot.filename }) });
-          } catch {
+          } catch (e) {
+            console.warn(`Could not read ${shot.assetId}:`, e instanceof Error ? e.message : e);
             await this.library.markUnreadable(shot.id);
           }
           await pause(); // Let taps and scrolling through between pictures.
