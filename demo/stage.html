@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Screenshelf demo stage</title>
+<style>
+  @font-face { font-family: HG; font-weight: 500; src: url(/fonts/500Medium/HostGrotesk_500Medium.ttf); }
+  @font-face { font-family: HG; font-weight: 700; src: url(/fonts/700Bold/HostGrotesk_700Bold.ttf); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: HG; }
+  #stage, #floor, #rise { position: absolute; inset: 0; }
+  #rise { transform: translateY(100%); }
+  #camera { position: absolute; inset: 0; transform-origin: 0 0; }
+  #phone { position: absolute; left: 1216px; top: 60px; width: 438px; height: 960px; border-radius: 66px; background: #050506; box-shadow: 0 0 0 1.5px #3a3a3f, 0 34px 90px #00000059; }
+  #screen { position: absolute; left: 11px; top: 11px; width: 416px; height: 938px; border-radius: 55px; overflow: hidden; background: #000; }
+  iframe { width: 416px; height: 938px; border: 0; }
+  /* Sits over the edge of the screen, where a hairline of the pages behind would otherwise shine through. */
+  #rim { position: absolute; left: 9.5px; top: 9.5px; width: 419px; height: 941px; border-radius: 56.5px; border: 3px solid #050506; pointer-events: none; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: 46px; padding: 15px 30px 0; font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; color: #fff; }
+  #bar svg { height: 13px; fill: currentColor; margin-top: 3px; }
+  #touch { position: absolute; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: #ffffff52; box-shadow: 0 0 0 1.5px #ffffffb0, 0 2px 14px #0005; opacity: 0; }
+  #words { position: absolute; left: 140px; top: 0; height: 1080px; width: 1040px; display: flex; flex-direction: column; justify-content: center; font-weight: 700; font-size: 168px; line-height: 1; letter-spacing: -0.045em; color: #fff; }
+  #words .row { overflow: hidden; padding: 0.02em 0 0.14em; margin-bottom: -0.1em; }
+  #words .row span { display: inline-block; white-space: nowrap; }
+</style>
+<div id="stage">
+  <div id="floor"></div><div id="rise"></div>
+  <div id="camera">
+    <div id="words"></div>
+    <div id="phone"><div id="screen">
+      <iframe id="app"></iframe>
+      <div id="bar"><span>9:41</span><svg viewBox="0 0 62 13"><path d="M0 9h3v4H0zM5 6.5h3V13H5zM10 3.5h3V13h-3zM15 0h3v13h-3z"/><path d="M36 1.2a11 11 0 0 1 7.4 2.9l-1.5 1.6a8.7 8.7 0 0 0-11.8 0l-1.5-1.6A11 11 0 0 1 36 1.2zm0 4a7 7 0 0 1 4.7 1.8L36 12.2 31.300 7A7 7 0 0 1 36 5.200z" transform="translate(-6)"/><rect x="42" y=".5" width="17" height="12" rx="3.600"/><rect x="60" y="4.200" width="1.800" height="4.600" rx=".9"/></svg></div>
+      <div id="touch"></div>
+    </div><div id="rim"></div></div>
+  </div>
+</div>
+<script>
+  // Everything on the stage is a function of time, so any frame can be drawn on its own.
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const out = (x) => 1 - Math.pow(1 - clamp(x), 4);
+  const both = (x) => ((x = clamp(x)) < 0.5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2);
+  const at = (t, from, len) => clamp((t - from) / len);
+  let shots = [], said = "";
+  window.plan = (p) => {
+    shots = p;
+    $("app").src = p.app ?? "/";
+  };
+  window.seek = (t) => {
+    // Floor colour. A new one rises from below.
+    const floors = shots.floors ?? [];
+    const i = floors.findLastIndex((f) => t >= f.at);
+    const now = floors[Math.max(i, 0)], before = floors[Math.max(i - 1, 0)];
+    const up = i > 0 ? both(at(t, now.at, 0.55)) : 1;
+    $("floor").style.background = up < 1 ? before.color : now.color;
+    $("rise").style.background = now.color;
+    $("rise").style.transform = `translateY(${(1 - up) * 100}%)`;
+    // Words
+    const w = (shots.words ?? []).findLast((x) => t >= x.at && t < x.until);
+    const key = w ? w.at : "";
+    if (key !== said) {
+      said = key;
+      $("words").replaceChildren(...(w?.rows ?? []).map((r) => { const d = document.createElement("div"); d.className = "row"; const s = document.createElement("span"); s.textContent = r; d.append(s); return d; }));
+      if (w) { $("words").style.color = w.ink ?? "#fff"; $("words").style.fontSize = `${w.size ?? 168}px`; }
+    }
+    if (w) [...$("words").querySelectorAll("span")].forEach((s, n) => {
+      const enter = out(at(t, w.at + n * 0.07, 0.6)), leave = both(at(t, w.until - 0.34 + n * 0.03, 0.3));
+      s.style.transform = `translateY(${(1 - enter) * 112 - leave * 112}%)`;
+    });
+    // Camera: keyframes of { at, len, x, y, z }, where x and y are the stage point held at the middle of the picture.
+    const cams = shots.camera ?? [{ at: 0, x: 960, y: 540, z: 1 }];
+    let c = { ...cams[0] };
+    for (const k of cams.slice(1)) {
+      const e = (k.ease === "out" ? out : both)(at(t, k.at, k.len));
+      if (t >= k.at) c = { x: c.x + (k.x - c.x) * e, y: c.y + (k.y - c.y) * e, z: c.z * Math.pow(k.z / c.z, e) };
+    }
+    const drift = (shots.drift ?? 0) * t;
+    c.z *= 1 + drift;
+    $("camera").style.transform = `translate(960px, 540px) scale(${c.z}) translate(${-c.x}px, ${-c.y}px)`;
+    // The phone can arrive from below.
+    const enter = shots.enter == null ? 1 : out(at(t, shots.enter, 0.9));
+    $("phone").style.transform = `translateY(${(1 - enter) * 1080}px)`;
+    const bar = (shots.bar ?? []).findLast((b) => t >= b.at);
+    $("bar").style.color = bar?.ink ?? "#fff";
+  };
+  window.touch = (x, y, on) => { $("touch").style.cssText = `left:${x}px;top:${y}px;opacity:${on};transform:scale(${1.35 - 0.35 * on})`; };
+</script>

@@ -2,6 +2,11 @@
 
 Find any screenshot by describing it. For Android and iOS.
 
+[![Searching "shoes" finds the sneakers in a wall of screenshots](docs/images/demo.webp)](docs/demo.mp4)
+
+**[Watch the full demo](docs/demo.mp4)** (47 seconds, with sound). It is filmed from the app's own interface, with made-up
+screenshots.
+
 ![The wall, spotlight search, the viewer, the shelf and tidy up](docs/images/preview.png)
 
 Search "shoes" and it finds the sneakers. Search "bill last month", type "sneekers" by mistake, or say it out loud. Every
@@ -30,6 +35,7 @@ You need Node 22. For Android, Android Studio with JDK 17. For iOS, a Mac with X
     npm run ios
     npm run check       # types, lint and tests
     node e2e/preview.mjs  # tries every gesture, with the preview running
+    demo/make.sh        # films the demo again after the interface changes
 
 It uses its own native code, so it does not run in Expo Go.
 
@@ -43,5 +49,6 @@ It uses its own native code, so it does not run in Expo Go.
 | `src/app`, `src/ui`, `src/state` | Screens, components and app state |
 | `modules/screenshot-reader` | Kotlin and Swift: finds screenshots, reads their text |
 | `e2e` | Made-up screenshots, and tests that use the finished app on an Android emulator and an iPhone simulator |
+| `demo` | Films the product demo from the real interface, and writes its music |
 
 More: [plan](docs/PLAN.md), [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [security](docs/SECURITY.md), [before launch](docs/LAUNCH.md)

@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Screenshelf demo cards</title>
+<style>
+  @font-face { font-family: HG; font-weight: 500; src: url(/fonts/500Medium/HostGrotesk_500Medium.ttf); }
+  @font-face { font-family: HG; font-weight: 700; src: url(/fonts/700Bold/HostGrotesk_700Bold.ttf); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: HG; color: #fff; }
+  .full { position: absolute; inset: 0; }
+  #wall { transform-origin: 960px 540px; }
+  .tile { position: absolute; width: 250px; height: 430px; border-radius: 26px; background-size: cover; background-position: top; }
+  #hero { position: absolute; width: 250px; height: 430px; border-radius: 26px; overflow: hidden; background: #fff; }
+  #hero img { width: 100%; display: block; }
+  #dim { background: #000; }
+  #shade { position: absolute; inset: 0; background: #17130f; }
+  #chip { position: absolute; left: 95.5px; top: 233.5px; width: 82px; height: 26px; border-radius: 7px; background: url(/samples/Screenshot_20261219-210500_Kosh.png) -95.5px -233.5px / 250px auto; }
+  #mark { position: absolute; left: 97px; top: 261px; width: 79px; height: 3.2px; border-radius: 2px; background: #ffc92e; transform-origin: 0 0; }
+  .big { position: absolute; font-weight: 700; letter-spacing: -0.045em; line-height: 0.98; }
+  .row { overflow: hidden; padding: 0.03em 0.06em 0.15em 0; margin-bottom: -0.12em; }
+  .row span { display: inline-block; white-space: nowrap; }
+  #pill { position: absolute; left: 50%; height: 132px; border-radius: 66px; background: #1c1c1f; display: flex; align-items: center; padding: 0 56px 0 46px; gap: 26px; font-weight: 700; font-size: 58px; letter-spacing: -0.03em; white-space: nowrap; box-shadow: 0 0 0 1.5px #ffffff1c, 0 30px 80px #000a; }
+  #pill svg { width: 50px; height: 50px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; flex: none; }
+  #caret { width: 6px; height: 62px; border-radius: 3px; background: #ffc92e; margin-left: -20px; }
+  #title { display: flex; align-items: center; justify-content: center; gap: 54px; }
+  #title img { width: 214px; height: 214px; }
+  #title b { font-size: 214px; letter-spacing: -0.055em; line-height: 1; padding-bottom: 0.08em; }
+</style>
+<svg width="0" height="0" style="position:absolute"><filter id="speed" x="0" y="-20%" width="100%" height="140%"><feGaussianBlur id="streak" stdDeviation="0 0" /></filter></svg>
+<div id="opening" class="full">
+  <div id="wall" class="full"></div>
+  <div id="dim" class="full"></div>
+  <div id="hero"><img src="/samples/Screenshot_20261219-210500_Kosh.png" /><div id="shade"></div><div id="chip"></div><div id="mark"></div></div>
+  <div id="line" class="big" style="left: 150px; top: 372px; font-size: 176px"><div class="row"><span>It’s in here</span></div><div class="row"><span>somewhere</span></div></div>
+</div>
+<div id="title" class="full"><img src="/assets-app/splash.png" /><div class="row"><b><span id="name">Screenshelf</span></b></div></div>
+<div id="pill"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.500 15.500 20 20" /></svg><span id="typed"></span><i id="caret"></i></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const at = (t, from, len) => clamp((t - from) / len);
+  const out = (x) => 1 - Math.pow(1 - clamp(x), 4);
+  const both = (x) => ((x = clamp(x)) < 0.5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2);
+  /** A spring that passes its mark slightly, like the ones in the app. */
+  const spring = (t, from, k = 190, c = 21) => { const s = Math.max(0, t - from), w = Math.sqrt(k - (c * c) / 4); return 1 - Math.exp((-c / 2) * s) * (Math.cos(w * s) + (c / 2 / w) * Math.sin(w * s)); };
+  const FILES = ["20261223-100500_Calendar", "20261222-004100_Spotify", "20261221-190200_WhatsApp", "20261218-204700_Dabba", "20261217-135500_X", "20261216-013300_Emberfall", "20261215-113200_PayMitra", "20261214-071500_Stride", "20261213-173000_Marg", "20261212-182000_Instagram", "20261211-061200_Skylark", "20261210-034200", "20261208-231400_WhatsApp", "20261205-202000_Instagram", "20261203-021700_Chrome", "20261130-221100_WhatsApp", "20261128-101000_Gmail", "20261125-225800_Kosh", "20261121-080900_Chrome", "20261117-143600_Pinterest", "20261109-152600_Chrome", "20261102-184000_RailMitra", "20261030-124400_Drive", "20261018-192200_Chrome", "20261006-095000_LinkedIn"].map((f) => `url(/samples/Screenshot_${f}.png)`);
+  const COLS = 10, ROWS = 8, W = 264, H = 444, LOOP = ROWS * H, MID = 5;
+  const PACE = [1, 0.86, 1.1, 0.93, 1.05, 1, 0.9, 1.12, 0.96, 1.04];
+  const tiles = [];
+  for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) {
+    const d = document.createElement("div");
+    d.className = "tile";
+    // The first tile of this column is the one that ends up in the middle.
+    d.style.backgroundImage = x === MID && y === 0 ? "url(/samples/Screenshot_20261219-210500_Kosh.png)" : FILES[(x * 7 + y * 3 + (x * y) % 5) % FILES.length];
+    $("wall").append(d);
+    tiles.push({ d, x, y });
+  }
+  // How far the wall has run. It gathers speed until 4 s, then stops dead over the next 0.9 s.
+  const run = (t) => {
+    const a = Math.min(t, 4), fast = 70 * a + 9.2 * a ** 4;
+    const v = 70 + 9.2 * 4 * 64;
+    const s = Math.min(Math.max(t - 4, 0), 0.9);
+    return fast + v * (s - (s * s) / 1.8);
+  };
+  const STOP = run(5);
+  const type = (text, t, from, per) => text.slice(0, Math.max(0, Math.floor((t - from) / per) + 1) * (t >= from ? 1 : 0));
+  let mode = "opening";
+  window.plan = (p) => { mode = p.mode; };
+  const rows = (el, t, from, until) => [...el.querySelectorAll("span")].forEach((s, n) => { s.style.transform = `translateY(${(1 - out(at(t, from + n * 0.08, 0.65)) + both(at(t, until + n * 0.04, 0.32))) * 114}%)`; });
+
+  window.seek = (t) => {
+    const T = mode === "opening";
+    $("opening").style.display = T && t < 8 ? "block" : "none";
+    $("title").style.display = T && t >= 8 ? "flex" : "none";
+    if (T && t < 8) {
+      const gone = run(t);
+      for (const { d, x, y } of tiles) {
+        const p = PACE[x], end = x === MID ? 325 + H * 1.6 : 0;
+        const top = (((y * H - gone * p + STOP * p + end + (x % 2) * 190 * (x === MID ? 0 : 1)) % LOOP) + LOOP) % LOOP - H * 1.6;
+        d.style.transform = `translate(${960 - (MID + 0.5) * W + x * W + 7}px, ${top}px)`;
+        d.style.visibility = x === MID && y === 0 && t >= 4.95 ? "hidden" : "visible";
+      }
+      const lift = spring(t, 6, 150, 20);
+      // As much streak as a camera would give it at this speed.
+      const speed = (run(t + 1 / 60) - run(t - 1 / 60)) * 30;
+      $("streak").setAttribute("stdDeviation", `0 ${Math.min(speed / 30 / 5.5, 22)}`);
+      $("wall").style.filter = speed > 240 ? "url(#speed)" : "none";
+      const lit = both(at(t, 6.42, 0.35));
+      $("shade").style.opacity = 0.44 * lit;
+      $("chip").style.transform = `scale(${1 + 0.13 * spring(t, 6.5, 260, 20)})`;
+      $("chip").style.visibility = t >= 6.42 ? "visible" : "hidden";
+      $("mark").style.transform = `scale(${both(at(t, 6.62, 0.34))}, 1)`;
+      const grow = 1 + 0.06 * at(t, 0, 6);
+      $("wall").style.transform = `rotate(-9deg) scale(${grow})`;
+      const dark = 0.62 * both(at(t, 0.7, 0.7)) * (1 - both(at(t, 3.7, 0.5))) + 0.9 * out(at(t, 6, 0.5));
+      $("dim").style.opacity = Math.min(dark, 0.9);
+      rows($("line"), t, 1, 3.6);
+      $("line").style.visibility = t < 1 || t > 4.2 ? "hidden" : "visible";
+      const h = $("hero").style;
+      h.display = t >= 4.95 ? "block" : "none";
+      h.left = "835px"; h.top = "325px";
+      // Starts exactly in its place on the tilted wall, then comes forward and straightens up.
+      h.transform = `translate(${-0 * lift}px, ${-70 * lift}px) rotate(${-9 * (1 - lift)}deg) scale(${grow + (1.93 - grow) * lift})`;
+      h.boxShadow = `0 ${30 * lift}px ${70 * lift}px #000b`;
+    }
+    if (T && t >= 8) {
+      $("name").style.cssText = `display:inline-block;transform:translateY(${(1 - out(at(t, 8.02, 0.7))) * 112}%)`;
+      const s = spring(t, 8, 230, 19);
+      $("title").querySelector("img").style.transform = `scale(${0.4 + 0.6 * s}) rotate(${-24 * (1 - s)}deg)`;
+      $("title").style.transform = `scale(${1 + 0.02 * (t - 8)})`;
+    }
+    if (!T) {
+      $("title").style.display = "flex";
+      const q = spring(t, 0, 230, 21);
+      $("title").style.transform = `translateY(${-120 + (1 - q) * 60}px) scale(${0.62 * (0.9 + 0.1 * q)})`;
+      $("title").style.opacity = clamp(t * 6);
+    }
+    // The search pill: "shoes" in the opening, the address at the end.
+    const p = $("pill").style, from = T ? 4.5 : 0.5;
+    p.display = t >= from && (!T || t < 8) ? "flex" : "none";
+    const word = T ? type("shoes", t, 5, 0.11) : type("github.com/MehulKumars/Screenshelf", t, 1, 0.042);
+    $("typed").textContent = word;
+    $("caret").style.opacity = (t * 2) % 1 < 0.55 || (T ? t > 5 && t < 5.7 : t > 1 && t < 2.6) ? 1 : 0;
+    const s = spring(t, from, 260, 22);
+    p.top = T ? "838px" : "560px";
+    p.transform = `translate(-50%, ${(1 - s) * 190}px) scale(${0.86 + 0.14 * s})`;
+    p.opacity = clamp(s * 2.4);
+    p.minWidth = T ? "560px" : "0";
+  };
+</script>
