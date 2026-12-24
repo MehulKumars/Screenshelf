@@ -78,8 +78,15 @@ final class TryTests: XCTestCase {
 
     let read = step("finds and reads all 30 screenshots") {
       try wait("Allow photo access", exactly: true).tap()
+      // The box slides in late on a slow machine, and a tap while it moves is lost, so keep at it until it has gone.
       let allow = phone.buttons["Allow Full Access"]
-      if allow.waitForExistence(timeout: 60) { allow.tap() }
+      let welcome = find("==", "Allow photo access")
+      let end = Date().addingTimeInterval(240)
+      while welcome.exists || allow.exists {
+        if Date() > end { throw Failed(description: "the photo permission box did not go away") }
+        if allow.exists, allow.isHittable { allow.tap() }
+        sleep(2)
+      }
       let start = Date()
       try wait("30 screenshots", exactly: true, for: 600)
       sleep(1)

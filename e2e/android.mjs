@@ -55,23 +55,33 @@ async function tap(want, seconds) {
   sh(`input tap ${n.x} ${n.y}`);
   await sleep(700);
 }
+/** Whether the phone's own unlock screen is up. Android does not always name it as the focused window, so this asks three ways. */
+function promptUp() {
+  const focus = `${sh("dumpsys window").match(/mCurrentFocus=.*/g) ?? ""} ${/FocusedWindows:[^]*?\n\s*\n|FocusedWindows:.*\n.*\n/.exec(sh("dumpsys input"))?.[0] ?? ""}`;
+  const auth = /mState:\s*(\d+)|mCurrentAuthSession:?\s*(\S+)|mAuthSession=(\S+)/.exec(sh("dumpsys biometric"))?.[0] ?? "";
+  return { up: /Biometric|Credential|AuthContainer/i.test(focus), focus: `${focus} ${auth}`.replace(/\s+/g, " ").slice(0, 500) };
+}
 /** Answers the phone's own unlock screen, once it is really there. */
 async function enterPin() {
-  const end = Date.now() + 15_000;
-  const focus = () => /mCurrentFocus=.*/.exec(sh("dumpsys window"))?.[0] ?? "";
-  while (!/Biometric|Credential|Keyguard/i.test(focus())) {
-    if (Date.now() > end) throw new Error(`the unlock prompt did not appear: ${focus()}`);
+  const end = Date.now() + 25_000;
+  while (!promptUp().up) {
+    // The unlock screen cannot be captured, so the whole picture coming back black also means it is up.
+    if (screenIsBlack()) break;
+    if (Date.now() > end) throw new Error(`the unlock prompt did not appear: ${promptUp().focus}`);
     await sleep(300);
   }
-  await sleep(700);
+  await sleep(900);
   sh(`input text ${PIN}`);
   sh("input keyevent 66");
-  while (/Biometric|Credential|Keyguard/i.test(focus())) {
-    if (Date.now() > end + 10_000) throw new Error("the unlock prompt did not close");
+  await sleep(1200);
+  while (promptUp().up || screenIsBlack()) {
+    if (Date.now() > end + 15_000) throw new Error(`the unlock prompt did not close: ${promptUp().focus}`);
     await sleep(300);
   }
   await sleep(900);
 }
+/** A picture of one flat colour compresses to almost nothing. */
+const screenIsBlack = () => Number(sh("screencap -p | wc -c")) < 30_000;
 /** Back out of whatever is open until the main screen shows. */
 async function goHome() {
   for (let i = 0; i < 6 && !screen().some((n) => /^All screenshots$/.test(n.words)); i++) {
