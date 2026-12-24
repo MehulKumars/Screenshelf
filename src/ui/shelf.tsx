@@ -8,7 +8,7 @@ import { shade } from "@/core/tint";
 import type { Shot } from "@/db/library";
 import { useIndexState, useLoaded, useServices } from "@/state/hooks";
 import { Button, IconButton, T, Tap } from "./basics";
-import { count } from "./dates";
+import { count, plural } from "./dates";
 import { Icon, type IconName } from "./icons";
 import { Sheet } from "./sheet";
 import { type ImageShot, ShotImage } from "./shot-image";
@@ -97,7 +97,7 @@ function Card({ name, total, note, covers, colour, width, onPress }: { name: str
   const order = covers.length === 1 ? [undefined, undefined, covers[0]] : covers.length === 2 ? [covers[1], undefined, covers[0]] : [covers[1], covers[2], covers[0]];
   const fg = c.dark ? "#ffffff" : shade(colour, 0.16, 0.7);
   return (
-    <Tap accessibilityLabel={`${name}${total === undefined ? "" : `, ${total} screenshots`}`} onPress={onPress} depth={0.03} style={[s.card, { width, height: width * 1.08 }]}>
+    <Tap accessibilityLabel={`${name}${total === undefined ? "" : `, ${plural(total, "screenshot")}`}`} onPress={onPress} depth={0.03} style={[s.card, { width, height: width * 1.08 }]}>
       <LinearGradient colors={c.dark ? [shade(colour, 0.3, 0.62), shade(colour, 0.13, 0.6)] : [shade(colour, 0.9, 0.7), shade(colour, 0.78, 0.6)]} style={StyleSheet.absoluteFill} />
       <View style={{ padding: 16, paddingBottom: 0, gap: 1 }}>
         <T v="heading" color={fg} numberOfLines={1}>{name}</T>

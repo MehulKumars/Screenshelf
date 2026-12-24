@@ -55,6 +55,30 @@ async function tap(want, seconds) {
   sh(`input tap ${n.x} ${n.y}`);
   await sleep(700);
 }
+/** Answers the phone's own unlock screen, once it is really there. */
+async function enterPin() {
+  const end = Date.now() + 15_000;
+  const focus = () => /mCurrentFocus=.*/.exec(sh("dumpsys window"))?.[0] ?? "";
+  while (!/Biometric|Credential|Keyguard/i.test(focus())) {
+    if (Date.now() > end) throw new Error(`the unlock prompt did not appear: ${focus()}`);
+    await sleep(300);
+  }
+  await sleep(700);
+  sh(`input text ${PIN}`);
+  sh("input keyevent 66");
+  while (/Biometric|Credential|Keyguard/i.test(focus())) {
+    if (Date.now() > end + 10_000) throw new Error("the unlock prompt did not close");
+    await sleep(300);
+  }
+  await sleep(900);
+}
+/** Back out of whatever is open until the main screen shows. */
+async function goHome() {
+  for (let i = 0; i < 6 && !screen().some((n) => /^All screenshots$/.test(n.words)); i++) {
+    sh("input keyevent 4");
+    await sleep(800);
+  }
+}
 const swipeUp = () => sh("input swipe 500 1500 500 700 250");
 
 const results = [];
@@ -110,6 +134,7 @@ await sleep(3000);
 adb("install", "-r", process.argv[2]);
 sh(`pm grant ${APP} android.permission.READ_MEDIA_IMAGES`);
 sh(`cmd locale set-app-locales ${APP} --locales en-IN`); // India turns Hindi reading on by default.
+sh("setprop log.tag.ScreenshotReader DEBUG");
 sh("logcat -c");
 const inGallery = () => sh(`ls ${FOLDER} /sdcard/Pictures /sdcard/DCIM 2>/dev/null`);
 
@@ -136,7 +161,11 @@ await step(`finds and reads all ${files.length} screenshots`, async () => {
   }
   await sleep(800);
   picture("wall");
-  return `about ${((Date.now() - t) / files.length).toFixed(0)} ms each on this emulator`;
+  const took = Date.now() - t;
+  const lines = sh("logcat -d -s ScreenshotReader:D -v raw").split("\n").filter((l) => l.includes("latin="));
+  const sum = (k) => Math.round(lines.reduce((n, l) => n + Number(new RegExp(` ${k}=(\\d+)`).exec(l)?.[1] ?? 0), 0) / Math.max(lines.length, 1));
+  console.log(lines.map((l) => `      ${l}`).join("\n"));
+  return `about ${(took / files.length).toFixed(0)} ms each on this emulator (${["open", "latin", "hindi", "labels", "rest"].map((k) => `${k} ${sum(k)}`).join(", ")})`;
 });
 
 await step("dates come from the filenames", async () => void (await waitFor(/Yesterday|Earlier in|December/)));
@@ -220,10 +249,10 @@ await step("opens the vault with the phone's PIN and puts the screenshot back", 
     swipeUp();
     await sleep(500);
   }
+  swipeUp(); // Clear of the dock.
+  await sleep(700);
   await tap(/^Vault\./);
-  await sleep(1800);
-  sh(`input text ${PIN}`);
-  sh("input keyevent 66");
+  await enterPin();
   await tap(/^Password/, 20);
   await waitFor("Put back in gallery");
   await sleep(1200);
@@ -237,6 +266,14 @@ await step("opens the vault with the phone's PIN and puts the screenshot back", 
 });
 
 await step("tidy up and settings open", async () => {
+  await goHome();
+  await tap(/^Shelf$/);
+  for (let i = 0; i < 8 && !screen().some((n) => n.words.startsWith("Tidy up.")); i++) {
+    swipeUp();
+    await sleep(500);
+  }
+  swipeUp();
+  await sleep(700);
   await tap(/^Tidy up\./);
   await waitFor("Duplicates");
   await sleep(600);
@@ -256,11 +293,9 @@ await step("app lock does not lock the moment it is turned on", async () => {
     await sleep(500);
   }
   const row = screen().filter((n) => n.words === "App lock").sort((a, b) => b.x - a.x)[0];
+  if (!row) throw new Error("settings did not open");
   sh(`input tap ${row.x} ${row.y}`);
-  await sleep(1800);
-  sh(`input text ${PIN}`);
-  sh("input keyevent 66");
-  await sleep(2000);
+  await enterPin();
   await waitFor("Hide in app switcher");
 });
 
@@ -276,8 +311,7 @@ await step("asks for the PIN after a restart, then remembers everything", async 
   const t = /TotalTime: (\d+)/.exec(sh(`am start -W -n ${APP}/.MainActivity`))?.[1];
   await sleep(4000);
   if (screen().some((n) => /\d+ screenshots/.test(n.words))) throw new Error("the library was visible before unlocking");
-  sh(`input text ${PIN}`);
-  sh("input keyevent 66");
+  await enterPin();
   await waitFor(/\d+ screenshots/, 30);
   return `cold start ${t} ms`;
 });

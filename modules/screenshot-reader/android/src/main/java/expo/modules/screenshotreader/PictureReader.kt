@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
@@ -33,9 +35,14 @@ internal class PictureReader : Closeable {
     val height = size.outHeight
     if (width <= 0 || height <= 0) throw IOException("Not an image")
 
+    val times = Times()
     val lines = ArrayList<Map<String, Any?>>()
+    var reduced: Bitmap? = null
     forEachTile(resolver, uri, width, height) { tile, top, scale ->
-      for (l in readLines(tile, hindi)) {
+      times.mark("open")
+      // A normal screenshot is already in memory whole, so there is no need to decode the file a second time.
+      if (height <= width * TALL) reduced = half(tile)
+      for (l in readLines(tile, hindi, times)) {
         lines += mapOf(
           "t" to l.text,
           "x" to l.box.left / scale / width,
@@ -48,14 +55,47 @@ internal class PictureReader : Closeable {
       }
     }
 
-    val small = open(resolver, uri) {
+    val small = reduced ?: open(resolver, uri) {
       BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleFor(maxOf(width, height), 640) })
     } ?: throw IOException("Could not decode image")
     try {
-      return mapOf("lines" to lines, "labels" to if (labels) label(small) else emptyList<Any>(), "hash" to hash(small), "grid" to colours(small))
+      val found = if (labels) label(small) else emptyList()
+      times.mark("labels")
+      return mapOf("lines" to lines, "labels" to found, "hash" to hash(small), "grid" to colours(small))
     } finally {
       small.recycle()
+      times.mark("rest")
+      times.report("${width}x$height")
     }
+  }
+
+  /** Where the time goes, in numbers only. Silent unless switched on: adb shell setprop log.tag.ScreenshotReader DEBUG */
+  private class Times {
+    private val on = Log.isLoggable(TAG, Log.DEBUG)
+    private val out = StringBuilder()
+    private var last = SystemClock.elapsedRealtime()
+
+    fun mark(what: String) {
+      if (!on) return
+      val now = SystemClock.elapsedRealtime()
+      out.append(' ').append(what).append('=').append(now - last)
+      last = now
+    }
+
+    fun note(what: () -> String) {
+      if (on) out.append(' ').append(what())
+    }
+
+    fun report(name: String) {
+      if (on) Log.d(TAG, name + out)
+    }
+  }
+
+  /** Always a new bitmap, because the one passed in is recycled as soon as its text has been read. */
+  private fun half(bitmap: Bitmap): Bitmap {
+    val by = if (maxOf(bitmap.width, bitmap.height) >= 1280) 2 else 1
+    val scaled = Bitmap.createScaledBitmap(bitmap, maxOf(bitmap.width / by, 1), maxOf(bitmap.height / by, 1), true)
+    return if (scaled === bitmap) bitmap.copy(Bitmap.Config.ARGB_8888, false) else scaled
   }
 
   /**
@@ -98,11 +138,19 @@ internal class PictureReader : Closeable {
     }
   }
 
-  private fun readLines(bitmap: Bitmap, hindi: Boolean): List<Line> {
+  private fun readLines(bitmap: Bitmap, hindi: Boolean, times: Times): List<Line> {
     val latin = recognise(latinReader.value, bitmap)
+    times.mark("latin")
     if (!hindi) return latin
     // The Latin reader turns Hindi into nonsense, so where the Hindi reader found Hindi, trust that instead.
-    val devanagari = recognise(hindiReader.value, bitmap).filter { l -> l.text.any { it in '\u0900'..'\u097F' } }
+    val both = recognise(hindiReader.value, bitmap)
+    times.mark("hindi")
+    times.note {
+      val a = latin.flatMap { it.text.split(' ') }
+      val b = both.flatMap { it.text.split(' ') }.toSet()
+      "agree=${a.count { it in b }}/${a.size}"
+    }
+    val devanagari = both.filter { l -> l.text.any { it in '\u0900'..'\u097F' } }
     return latin.filterNot { l -> devanagari.any { covers(it.box, l.box) } } + devanagari
   }
 
@@ -188,6 +236,7 @@ internal class PictureReader : Closeable {
     /** Text on a phone screen is comfortably readable at this width, and going larger only costs time. */
     const val TARGET_WIDTH = 900
     const val TALL = 2.6
+    const val TAG = "ScreenshotReader"
     const val CELL = 8
   }
 }

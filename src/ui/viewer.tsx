@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -33,9 +34,11 @@ export function ViewerHost({ children }: { children: ReactNode }) {
   const [viewer] = useState<Viewer>(() => ({ open: (what) => setShown((old) => ({ what, turn: (old?.turn ?? 0) + 1 })) }));
   return (
     <ViewerContext value={viewer}>
-      {children}
+      {/* A screen reader should not wander into what the picture covers. */}
+      <View style={{ flex: 1 }} aria-hidden={!!shown}>{children}</View>
       {shown ? (
         <ThemeContext value={themes.dark}>
+          <StatusBar style="light" />
           <Stage key={shown.turn} {...shown.what} onGone={() => setShown(undefined)} />
         </ThemeContext>
       ) : null}

@@ -4,6 +4,7 @@ import { extractEntities, findSensitive, luhn, verhoeff } from "@/core/entities"
 import { cleanLines } from "@/core/lines";
 import { groupSame, hashDistance, lookalikes } from "@/core/similar";
 import { tokenize } from "@/core/text";
+import { chooseTitle } from "@/core/understand";
 import type { OcrLine } from "@/core/types";
 import { fixtures, read } from "./fixtures";
 
@@ -24,11 +25,27 @@ describe("titles", () => {
     ["chat-goa", "Rohan Bhalla"], ["concert", "MONSOON STATIC"], ["cat", "Cat"], ["hindi-notice", "सोसाइटी की बैठक"],
   ])("%s", (id, title) => expect(byId[id]!.title).toBe(title));
 
+  // Android's reader draws boxes tight around the ink, so heights differ within one headline.
+  const line = (t: string, y: number, h: number, w = 0.5): OcrLine => ({ t, x: 0.06, y, w, h, c: 0.9, wx: [] });
+  it("joins a wrapped headline when its lines have different letter heights", () => {
+    const rest = [line("Amount due", 0.3, 0.011, 0.2), line("Yamuna Power Limited", 0.24, 0.0145, 0.3), line("Account number", 0.34, 0.011, 0.2), line("Pay before the due date to avoid a late fee.", 0.4, 0.0145, 0.6)];
+    expect(chooseTitle([line("Your electricity bill for", 0.13, 0.0285, 0.62), line("November", 0.166, 0.022, 0.27), ...rest], "")).toBe("Your electricity bill for November");
+    expect(chooseTitle([line("Milestone review with", 0.13, 0.022, 0.6), line("publisher", 0.163, 0.0285, 0.27), ...rest], "")).toBe("Milestone review with publisher");
+  });
+  it("does not swallow the smaller line under a headline", () => {
+    const lines = [line("Milestone review", 0.13, 0.022, 0.5), line("Tuesday, 29 December", 0.16, 0.019, 0.4), line("Agenda", 0.3, 0.014, 0.2), line("Trailer schedule", 0.34, 0.011, 0.3)];
+    expect(chooseTitle(lines, "")).toBe("Milestone review");
+  });
+
   it("never puts a secret in a title or tag", () => {
     expect(byId.recovery!.title).toBe("Recovery phrase");
     expect(byId.recovery!.tags).toEqual([]);
     expect(byId.wifi!.title).toBe("Password");
     expect(byId.wifi!.tags.join()).not.toContain("marigold");
+  });
+  it("does not tag things with words from the small print", () => {
+    expect(byId["electricity-bill"]!.tags).toContain("electricity");
+    expect(byId["electricity-bill"]!.tags).not.toContain("avoid");
   });
   it("leaves out the clock and battery", () => {
     for (const u of Object.values(byId)) expect(u.text).not.toMatch(/5G 82%/);

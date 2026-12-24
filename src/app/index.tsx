@@ -56,7 +56,7 @@ export default function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Animated.View style={[{ flex: 1 }, wall]} pointerEvents={page === "wall" ? "auto" : "none"} accessibilityElementsHidden={page !== "wall"} importantForAccessibility={page === "wall" ? "auto" : "no-hide-descendants"}>
+      <Animated.View style={[{ flex: 1 }, wall]} pointerEvents={page === "wall" ? "auto" : "none"} aria-hidden={searching || page !== "wall"}>
         <Wall
           shots={shots}
           selection={selection}
@@ -74,7 +74,7 @@ export default function Home() {
         />
       </Animated.View>
       {visited ? (
-        <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, shelf]} pointerEvents={page === "shelf" ? "auto" : "none"} accessibilityElementsHidden={page !== "shelf"} importantForAccessibility={page === "shelf" ? "auto" : "no-hide-descendants"}>
+        <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, shelf]} pointerEvents={page === "shelf" ? "auto" : "none"} aria-hidden={searching || page !== "shelf"}>
           <Shelf active={page === "shelf"} />
         </Animated.View>
       ) : null}

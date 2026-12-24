@@ -65,6 +65,16 @@ function isInterfaceText(t: string): boolean {
   return words.length === 0 || words.every((w) => INTERFACE_WORDS.has(w) || STOPWORDS.has(w) || /^\d+$/.test(w));
 }
 
+/**
+ * Height of the lettering itself. Readers draw boxes tightly around the ink, so "November" comes out a quarter shorter than
+ * "Your bill for" in the same type, only because it has nothing hanging below the line.
+ */
+function typeSize(l: OcrLine): number {
+  if (!/^[\p{Script=Latin}\P{L}]+$/u.test(l.t)) return l.h;
+  const up = /[\p{Lu}\dbdfhklit]/u.test(l.t) ? 0.74 : 0.52;
+  return l.h / (up + (/[gjpqy,;()]/.test(l.t) ? 0.21 : 0));
+}
+
 /** Uses the most prominent real line on the screen. Nothing is generated, so a title can never be wrong about a fact. */
 export function chooseTitle(lines: OcrLine[], fallback: string): string {
   const usable = lines.filter((l) => {
@@ -87,10 +97,17 @@ export function chooseTitle(lines: OcrLine[], fallback: string): string {
   let title = best.t.trim();
   let last = best;
   const headline = best.h >= median * 1.15;
+  const size = typeSize(best);
+  // Other readers give every line in one type the same height, letters hanging below or not.
+  const sameType = (l: OcrLine) => Math.abs(l.h - best.h) < best.h * 0.04 || Math.abs(typeSize(l) - size) < size * 0.25;
   for (const l of lines.slice(lines.indexOf(best) + 1)) {
     const gap = l.y - (last.y + last.h);
-    if (title.length > 60 || gap > best.h * 0.9 || Math.abs(l.h - best.h) > best.h * 0.2 || Math.abs(l.x - best.x) > 0.05) break;
+    if (gap > best.h * 0.9 || !sameType(l) || Math.abs(l.x - best.x) > 0.05) break;
     if (/^[₹$€£\d]/.test(l.t.trim()) || (!headline && last.w < 0.55)) break;
+    if (title.length > 60) {
+      title += "…"; // There was more to the sentence.
+      break;
+    }
     title += " " + l.t.trim();
     last = l;
   }
@@ -114,6 +131,8 @@ function keywords(lines: OcrLine[], limit: number): string[] {
   }
   const biggest = Math.max(...[...stats.values()].map((s) => s.size), 1e-6);
   return [...stats]
+    // A word said once in the small print is not what the picture is about.
+    .filter(([, s]) => s.n > 1 || s.size > biggest * 0.6)
     .map(([w, s]) => {
       const rank = wordRank(w);
       // Unknown words are usually names and brands when capitalised, and recognition mistakes when not.
