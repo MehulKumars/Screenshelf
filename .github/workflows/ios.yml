@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     if: ${{ !inputs.app_from_run }}
-    runs-on: macos-26-intel # Apple silicon runners are often unavailable. Expo 58 needs Xcode 26.4 or later
+    runs-on: macos-26 # Apple silicon runners are often unavailable. Expo 58 needs Xcode 26.4 or later
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
   try-it:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.app_from_run) }}
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
