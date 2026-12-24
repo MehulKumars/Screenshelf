@@ -90,6 +90,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE VIRTUAL TABLE shots_vocab USING fts5vocab (shots_fts, row);
   `,
+  // What a screenshot needs to come back out of the vault as it was: its name, and what was added to it by hand (JSON).
+  `
+  ALTER TABLE vault ADD COLUMN filename TEXT NOT NULL DEFAULT '';
+  ALTER TABLE vault ADD COLUMN kept TEXT NOT NULL DEFAULT '{}';
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

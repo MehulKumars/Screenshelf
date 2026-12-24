@@ -61,6 +61,18 @@ export interface Collection {
   covers: Shot[];
 }
 
+/** What someone added or corrected by hand, which reading the screenshot again would not bring back. */
+export interface Kept {
+  title?: string;
+  category?: CategoryId;
+  note?: string;
+  favourite?: boolean;
+  sensitive?: SensitiveKind | null;
+  /** 1 for a tag added by hand, -1 for one taken off. */
+  tags?: [tag: string, origin: number][];
+  collectionIds?: number[];
+}
+
 export interface ListFilter {
   category?: CategoryId;
   favourite?: boolean;
@@ -149,6 +161,39 @@ export class Library {
         await t.run(`DELETE FROM shots WHERE id IN (${marks(part.length)})`, ...part);
       });
     }
+  }
+
+  async kept(id: number): Promise<Kept> {
+    const [s, tags, collections] = await Promise.all([
+      this.db.first<{ title: string; category: CategoryId; note: string; favourite: number; sensitive: SensitiveKind | null; edited: number }>("SELECT title, category, note, favourite, sensitive, edited FROM shots WHERE id = ?", id),
+      this.db.all<{ tag: string; origin: number }>("SELECT tag, origin FROM shot_tags WHERE shot_id = ? AND origin <> 0", id),
+      this.db.all<{ id: number }>("SELECT collection_id id FROM collection_shots WHERE shot_id = ?", id),
+    ]);
+    if (!s) return {};
+    return {
+      ...(s.edited & EDITED_TITLE ? { title: s.title } : {}), ...(s.edited & EDITED_CATEGORY ? { category: s.category } : {}),
+      note: s.note, favourite: s.favourite === 1, sensitive: s.sensitive, tags: tags.map((t) => [t.tag, t.origin]), collectionIds: collections.map((c) => c.id),
+    };
+  }
+
+  /**
+   * Adds a screenshot that has been here before, with what was added to it by hand. It is still read again. What made it
+   * private is set at once, so it is not shown uncovered while it waits.
+   */
+  async takeBack(f: FoundShot, kept: Kept): Promise<void> {
+    await this.addFound([f]); // The phone may already have told us about it, with the date it was saved instead of its own.
+    await this.db.tx(async (t) => {
+      const { id } = (await t.first<{ id: number }>("SELECT id FROM shots WHERE asset_id = ?", f.assetId))!;
+      const edited = (kept.title === undefined ? 0 : EDITED_TITLE) | (kept.category === undefined ? 0 : EDITED_CATEGORY);
+      await t.run(
+        "UPDATE shots SET taken_at = ?, title = coalesce(?, title), category = coalesce(?, category), edited = edited | ?, note = ?, favourite = ?, sensitive = coalesce(sensitive, ?) WHERE id = ?",
+        f.takenAt, kept.title ?? null, kept.category ?? null, edited, kept.note ?? "", kept.favourite ? 1 : 0, kept.sensitive ?? null, id,
+      );
+      for (const [tag, origin] of kept.tags ?? []) await t.run("INSERT INTO shot_tags (shot_id, tag, origin) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET origin = excluded.origin", id, tag, origin);
+      // A collection may have been deleted in the meantime.
+      for (const c of kept.collectionIds ?? []) await t.run("INSERT OR IGNORE INTO collection_shots (collection_id, shot_id) SELECT id, ? FROM collections WHERE id = ?", id, c);
+      await reindex(t, id);
+    });
   }
 
   /** Next screenshots to read, newest first because those are the ones people look for. */

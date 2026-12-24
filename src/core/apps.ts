@@ -25,6 +25,20 @@ export function dateFromFilename(filename: string, now = Date.now()): number | n
   return t > now + 86_400_000 ? null : t;
 }
 
+/**
+ * The name to save a screenshot under so that it is recognised as one, with its own date, wherever it ends up. A name that
+ * already does that is kept, because it can also say which app it was taken in.
+ */
+export function screenshotName(filename: string, takenAt: number, extension: string): string {
+  if (/^screenshot/i.test(filename)) {
+    const stem = filename.replace(/\.\w+$/, "").replace(/[/\\:]/g, "-");
+    if (dateFromFilename(stem) !== null) return `${stem}.${extension}`;
+  }
+  const d = new Date(takenAt);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `Screenshot_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${extension}`;
+}
+
 const NOT_AN_APP = /^(?:\d+|one ui home|system ui|launcher|home|gallery|screenshot|edit|edited|copy)$/i;
 
 /**

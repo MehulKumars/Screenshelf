@@ -1,10 +1,12 @@
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync, CryptoDigestAlgorithm, digest, randomUUID } from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
+import { Platform } from "react-native";
 import { screenshotReader } from "screenshot-reader";
+import { screenshotName } from "@/core/apps";
 import type { VaultFiles } from "@/vault/vault";
 import { vaultKey } from "./keys";
-import { deleteOriginals } from "./photos";
+import { address, deleteOriginals, idFrom } from "./photos";
 
 const EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif" };
 
@@ -16,13 +18,14 @@ function folder(): Directory {
 
 const key = async () => AESEncryptionKey.import(await vaultKey(), "hex");
 
-/** A plain copy that is deleted again even if something fails half way. */
-async function withTemporary<T>(extension: string, job: (f: File) => Promise<T>): Promise<T> {
-  const f = new File(Paths.cache, `${randomUUID()}.${extension}`);
+/** A plain copy in a folder of its own, deleted again even if something fails half way. */
+async function withTemporary<T>(name: string, job: (f: File) => Promise<T>): Promise<T> {
+  const dir = new Directory(Paths.cache, randomUUID());
+  dir.create();
   try {
-    return await job(f);
+    return await job(new File(dir, name));
   } finally {
-    if (f.exists) f.delete();
+    if (dir.exists) dir.delete();
   }
 }
 
@@ -33,7 +36,7 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 /** AES-256-GCM, which also detects a file that was damaged or tampered with. Every file gets its own random nonce. */
 export const vaultFiles: VaultFiles = {
   async seal(assetId) {
-    return withTemporary("tmp", async (plain) => {
+    return withTemporary("plain", async (plain) => {
       const mime = await screenshotReader.copyToFile(assetId, plain.uri);
       const bytes = await plain.bytes();
       const k = await key();
@@ -56,12 +59,15 @@ export const vaultFiles: VaultFiles = {
     return `data:${mime};base64,${await aesDecryptAsync(AESSealedData.fromCombined(data), await key(), { output: "base64" })}`;
   },
 
-  async restore(file, mime) {
+  async restore(file, mime, was) {
     const data = await new File(folder(), file).bytes();
     const bytes = await aesDecryptAsync(AESSealedData.fromCombined(data), await key());
-    await withTemporary(EXTENSIONS[mime] ?? "png", async (plain) => {
+    // The phone names the picture after the file, and its name is how it is recognised as a screenshot again.
+    const filename = screenshotName(was.filename, was.takenAt, EXTENSIONS[mime] ?? "png");
+    return withTemporary(filename, async (plain) => {
       await plain.write(bytes);
-      await MediaLibrary.Asset.create(plain.uri);
+      const assetId = idFrom((await MediaLibrary.Asset.create(plain.uri)).id);
+      return { assetId, uri: address(assetId), filename: Platform.OS === "ios" ? "" : filename };
     });
   },
 

@@ -134,6 +134,6 @@ describe("library", () => {
   it("can run migrations twice", async () => {
     const db = await openTestDb();
     await migrate(db);
-    expect((await db.first<{ user_version: number }>("PRAGMA user_version"))!.user_version).toBe(1);
+    expect((await db.first<{ user_version: number }>("PRAGMA user_version"))!.user_version).toBe(2);
   });
 });

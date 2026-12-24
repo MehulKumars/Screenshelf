@@ -12,7 +12,7 @@ export const vaultFiles: VaultFiles = {
     const { default: screens } = await import("../../e2e/fixtures/screens.json");
     return `/samples/${screens.find((s) => s.id === file)!.file}`;
   },
-  restore: async () => {},
+  restore: async () => null,
   remove: async (file) => void pretend.delete(file),
   deleteOriginals: async (ids) => ids,
   list: async () => [...pretend.keys()],

@@ -36,7 +36,8 @@ export function photoSource(options: () => { hindi: boolean; allowCloud: boolean
 }
 
 /** The media library names pictures by address, where our reader uses the bare id. */
-const address = (id: string) => (Platform.OS === "ios" ? `ph://${id}` : `content://media/external/images/media/${id}`);
+export const address = (id: string) => (Platform.OS === "ios" ? `ph://${id}` : `content://media/external/images/media/${id}`);
+export const idFrom = (address: string) => (Platform.OS === "ios" ? address.replace(/^ph:\/\//, "") : address.slice(address.lastIndexOf("/") + 1));
 
 /**
  * Asks the system to delete the originals. The system shows its own confirmation. Returns the ones that are really gone,

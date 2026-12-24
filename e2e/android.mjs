@@ -283,6 +283,12 @@ await step("opens the vault with the phone's PIN and puts the screenshot back", 
   if (now !== count + 1) throw new Error(`expected ${count + 1} files, found ${now}`);
   sh("input keyevent 4");
   await sleep(800);
+  // Back in the app as well, on its own day and still covered, not only in the gallery.
+  await goHome();
+  await tap(/^All screenshots$/);
+  await search("wifi password", /./);
+  await waitFor(/27 September.*, private$/, 45); // It has to be read again first.
+  await leaveSearch();
 });
 
 await step("tidy up and settings open", async () => {
@@ -305,6 +311,7 @@ await step("tidy up and settings open", async () => {
   await tap(/^Settings$/);
   await waitFor("Photo access");
   picture("settings");
+  await waitFor("All 30 read", 5); // Including the one that went into the vault and came back.
 });
 
 await step("app lock does not lock the moment it is turned on", async () => {
@@ -337,12 +344,11 @@ await step("asks for the PIN after a restart, then remembers everything", async 
   const from = sh("date '+%m-%d %H:%M:%S.000'").trim();
   const t = /TotalTime: (\d+)/.exec(sh(`am start -W -n ${APP}/.MainActivity`))?.[1];
   await sleep(4000);
-  if (/launcher/i.test(front().seen)) {
-    const why = sh(`logcat -d -v time -t '${from}'`).split("\n").filter((l) => /screenshelf/i.test(l) && /Activity|am_|wm_|Process|DEBUG|AndroidRuntime|ReactNative|killing|died/i.test(l));
-    throw new Error(`the app is not in front after starting:\n${why.slice(0, 40).map((l) => `      ${l.slice(0, 260)}`).join("\n")}`);
-  }
   if (screen().some((n) => /\d+ screenshots/.test(n.words))) throw new Error("the library was visible before unlocking");
-  await enterPin();
+  await enterPin().catch((e) => {
+    const why = sh(`logcat -d -v time -t '${from}'`).split("\n").filter((l) => /screenshelf/i.test(l) && /Activity|am_|wm_|Process|DEBUG|AndroidRuntime|ReactNative|killing|died/i.test(l));
+    throw new Error(`${e.message}\n${why.slice(0, 40).map((l) => `      ${l.slice(0, 260)}`).join("\n")}`);
+  });
   await waitFor(/\d+ screenshots/, 30);
   return `cold start ${t} ms`;
 });

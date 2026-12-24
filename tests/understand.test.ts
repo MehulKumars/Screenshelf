@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appFromFilename, dateFromFilename } from "@/core/apps";
+import { appFromFilename, dateFromFilename, screenshotName } from "@/core/apps";
 import { extractEntities, findSensitive, luhn, verhoeff } from "@/core/entities";
 import { cleanLines, restoreRupees } from "@/core/lines";
 import { groupSame, hashDistance, lookalikes } from "@/core/similar";
@@ -102,6 +102,16 @@ describe("dates from filenames", () => {
     ["Screenshot_20260812-101500_WhatsApp.jpg", at], ["Screenshot_2026-08-12-10-15-00-123_com.whatsapp.jpg", at], ["Screenshot_20260812_101500.png", at],
     ["Screenshot 2026-08-12 101500.png", at], ["Screenshot_20261399-101500.png", null], ["Screenshot (12).png", null], ["IMG_20260812_101500.jpg", null], ["Screenshot_20990101-000000.png", null],
   ])("%s", (f, t) => expect(dateFromFilename(f, at + 1000)).toBe(t));
+
+  it("saves under a name that says when it was taken", () => {
+    const t = new Date(2026, 7, 12, 10, 15, 0).getTime();
+    expect(screenshotName("Screenshot_20260812-101500_Gmail.png", 0, "jpg")).toBe("Screenshot_20260812-101500_Gmail.jpg");
+    for (const name of ["", "IMG_4411.png", "Screenshot (4).png"]) {
+      const saved = screenshotName(name, t, "png");
+      expect(saved).toBe("Screenshot_20260812-101500.png");
+      expect(dateFromFilename(saved, t + 1000)).toBe(t);
+    }
+  });
 });
 
 describe("recogniser clean-up", () => {

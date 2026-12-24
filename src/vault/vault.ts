@@ -1,5 +1,5 @@
 import type { Db } from "@/db/driver";
-import type { Library } from "@/db/library";
+import type { Kept, Library } from "@/db/library";
 
 export interface VaultItem {
   id: number;
@@ -11,6 +11,9 @@ export interface VaultItem {
   title: string;
   note: string;
   tint: string;
+  filename: string;
+  /** What was added by hand, as JSON. */
+  kept: string;
 }
 
 /** The parts that touch files, keys and the photo library. Tests pass in a stand-in. */
@@ -19,8 +22,8 @@ export interface VaultFiles {
   seal(assetId: string): Promise<{ file: string; mime: string }>;
   /** Decrypts into memory, as a data URI. */
   open(file: string, mime: string): Promise<string>;
-  /** Decrypts and saves back to the photo library. */
-  restore(file: string, mime: string): Promise<void>;
+  /** Decrypts and saves back to the photo library. Returns how the phone now knows it, if it can tell. */
+  restore(file: string, mime: string, was: { filename: string; takenAt: number }): Promise<{ assetId: string; uri: string; filename: string } | null>;
   remove(file: string): Promise<void>;
   /** Asks the system to delete originals. Returns the ones that are gone. */
   deleteOriginals(assetIds: string[]): Promise<string[]>;
@@ -39,7 +42,7 @@ export class Vault {
   async items(search = ""): Promise<VaultItem[]> {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     const where = words.map(() => "instr(lower(title || ' ' || note || ' ' || body), ?) > 0").join(" AND ") || "1";
-    return this.db.all(`SELECT id, file, mime, width, height, taken_at AS takenAt, title, note, tint FROM vault WHERE ${where} ORDER BY taken_at DESC`, ...words);
+    return this.db.all(`SELECT id, file, mime, width, height, taken_at AS takenAt, title, note, tint, filename, kept FROM vault WHERE ${where} ORDER BY taken_at DESC`, ...words);
   }
 
   /** Moves screenshots in. Returns how many moved; 0 means the person kept the originals and nothing changed. */
@@ -51,8 +54,8 @@ export class Vault {
         if (!shot) continue;
         const { file, mime } = await this.files.seal(shot.assetId);
         const { lastId } = await this.db.run(
-          "INSERT INTO vault (file, mime, width, height, taken_at, title, body, note, tint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-          file, mime, shot.width, shot.height, shot.takenAt, shot.title, shot.text, shot.note, shot.tint,
+          "INSERT INTO vault (file, mime, width, height, taken_at, title, body, note, tint, filename, kept) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          file, mime, shot.width, shot.height, shot.takenAt, shot.title, shot.text, shot.note, shot.tint, shot.filename, JSON.stringify(await this.library.kept(id)),
         );
         added.push({ vaultId: lastId, file, shotId: id, assetId: shot.assetId });
       }
@@ -82,9 +85,14 @@ export class Vault {
     return this.files.open(item.file, item.mime);
   }
 
-  /** Puts a screenshot back in the photo library, then removes the vault copy. */
+  /** Puts a screenshot back in the photo library and in the app, as it was, then removes the vault copy. */
   async moveOut(item: VaultItem): Promise<void> {
-    await this.files.restore(item.file, item.mime);
+    const back = await this.files.restore(item.file, item.mime, item);
+    // The picture is safe from here on. If this fails, the next look through the phone still finds it.
+    if (back) {
+      const kept: Kept = { note: item.note, ...(JSON.parse(item.kept) as Kept) };
+      await this.library.takeBack({ ...back, width: item.width, height: item.height, takenAt: item.takenAt }, kept).catch((e) => console.warn("Could not bring back its details:", e));
+    }
     await this.discard(item);
   }
 
