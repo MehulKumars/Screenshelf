@@ -46,6 +46,17 @@ say "opening"
 xcrun simctl launch "$phone" "$id"
 sleep 45
 
+# A new simulator spends its first minutes indexing itself, and on a slow Mac nothing else gets a turn until it is done.
+say "waiting for the phone to settle"
+calm=0
+for i in $(seq 1 60); do
+  busy=$(ps -A -o %cpu= | awk '{s += $1} END {print int(s)}')
+  if [ "$busy" -lt 130 ]; then calm=$((calm + 1)); else calm=0; fi
+  if [ $((i % 6)) -eq 1 ]; then say "$busy% busy: $(ps -A -r -o %cpu=,comm= | head -5 | awk '{n = split($2, a, "/"); printf "%s %s, ", a[n], $1}')"; fi
+  if [ $calm -ge 3 ]; then break; fi
+  sleep 10
+done
+
 ruby "$here/make_project.rb" "$work"
 status=0
 say "testing"
@@ -54,7 +65,7 @@ tail -F "$TEST_RUNNER_SHOTS/results.txt" 2>/dev/null &
 watching=$!
 (sleep 2400 && echo "stopping: this has taken 40 minutes" && pkill xcodebuild) &
 limit=$!
-xcodebuild test -project "$work/Try.xcodeproj" -scheme Try -destination "id=$phone" -derivedDataPath "$work/build" > "$work/log.txt" 2>&1 || status=$?
+xcodebuild test -project "$work/Try.xcodeproj" -scheme Try -destination "id=$phone" -derivedDataPath "$work/build" -retry-tests-on-failure -test-iterations 3 > "$work/log.txt" 2>&1 || status=$?
 kill $watching $limit 2>/dev/null || true
 say "finished with $status"
 

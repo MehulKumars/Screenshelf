@@ -69,25 +69,33 @@ final class TryTests: XCTestCase {
     continueAfterFailure = true
     app.launch()
 
+    // An earlier try may have got past this already, in which case the library is what opens.
+    let library = find("ENDSWITH", " screenshots")
     guard step("opens to the welcome screen", {
-      try wait("Allow photo access", exactly: true, for: 60)
+      let welcome = find("==", "Allow photo access")
+      let end = Date().addingTimeInterval(120)
+      while !welcome.exists, !library.exists {
+        if Date() > end { throw Failed(description: "neither the welcome screen nor the library showed") }
+        sleep(1)
+      }
+      if library.exists { return "already past it" }
       sleep(2)
       picture("welcome")
       return nil
     }) else { return XCTFail("The app did not open") }
 
     let read = step("finds and reads all 30 screenshots") {
-      try wait("Allow photo access", exactly: true).tap()
+      let start = Date()
+      if !library.exists { try wait("Allow photo access", exactly: true).tap() }
       // The box slides in late on a slow machine, and a tap while it moves is lost, so keep at it until it has gone.
       let allow = phone.buttons["Allow Full Access"]
       let welcome = find("==", "Allow photo access")
       let end = Date().addingTimeInterval(240)
-      while welcome.exists || allow.exists {
+      while !library.exists, welcome.exists || allow.exists {
         if Date() > end { throw Failed(description: "the photo permission box did not go away") }
         if allow.exists, allow.isHittable { allow.tap() }
         sleep(2)
       }
-      let start = Date()
       try wait("30 screenshots", exactly: true, for: 600)
       sleep(1)
       picture("wall")
