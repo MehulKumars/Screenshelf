@@ -22,7 +22,6 @@ const config: ExpoConfig = {
     blockedPermissions: [
       "android.permission.READ_MEDIA_VIDEO",
       "android.permission.READ_MEDIA_AUDIO",
-      "android.permission.DETECT_SCREEN_CAPTURE",
       "android.permission.SYSTEM_ALERT_WINDOW",
     ],
   },

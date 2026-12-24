@@ -100,6 +100,7 @@ function whatHappened() {
 adb("root");
 adb("wait-for-device");
 for (const s of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) sh(`settings put global ${s} 0`);
+sh("settings put global hide_error_dialogs 1"); // A slow launcher on a busy machine should not cover the app.
 sh(`locksettings set-pin ${PIN}`);
 sh(`mkdir -p ${FOLDER}`);
 const files = readdirSync(images);
