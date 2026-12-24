@@ -31,7 +31,7 @@ runs:
         tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
         "$tool/aapt2" dump permissions "$apk" > permissions.txt
         echo "Size: $(du -h "$apk" | cut -f1)"
-        unzip -lv "$apk" | sort -k3 -n -r | head -25
+        unzip -lv "$apk" | sort -k3 -n -r | awk "NR<=12"
         if grep -q "android.permission.INTERNET'" permissions.txt; then
           echo "::error::The release build asks for internet access"
           exit 1
