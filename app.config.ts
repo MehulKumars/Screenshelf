@@ -23,12 +23,12 @@ const config: ExpoConfig = {
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
-  backgroundColor: "#eef1f2",
+  backgroundColor: "#000000",
   android: {
     package: APP_ID,
     versionCode: 1,
     allowBackup: false, // A backup would copy the library without the key that opens it.
-    adaptiveIcon: { foregroundImage: "./assets/icon-foreground.png", monochromeImage: "./assets/icon-mono.png", backgroundColor: "#0e5561" },
+    adaptiveIcon: { foregroundImage: "./assets/icon-foreground.png", monochromeImage: "./assets/icon-mono.png", backgroundColor: "#0b0b0d" },
     blockedPermissions: [
       "android.permission.READ_MEDIA_VIDEO",
       "android.permission.READ_MEDIA_AUDIO",
@@ -44,7 +44,7 @@ const config: ExpoConfig = {
   web: { output: "single", bundler: "metro" },
   plugins: [
     ["expo-router", { asyncRoutes: false }],
-    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 120, backgroundColor: "#eef1f2", dark: { image: "./assets/splash.png", backgroundColor: "#172126" } }],
+    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 120, backgroundColor: "#efeff2", dark: { image: "./assets/splash.png", backgroundColor: "#000000" } }],
     ["expo-sqlite", { useSQLCipher: true, enableFTS: true }],
     [
       "expo-media-library",
