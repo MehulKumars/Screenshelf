@@ -10,7 +10,7 @@ A screenshot library holds passwords, bank balances and private chats. This is w
 | Someone copying the app's files | The database is encrypted with SQLCipher. The key is random, made on the phone, and kept in the Android Keystore or iOS Keychain. The app refuses to run if a build has no encryption. |
 | Someone picking up an unlocked phone | Optional app lock with fingerprint, face or passcode. While locked, the library is not drawn at all. |
 | Previews in the app switcher | Optional cover. On Android this also blocks screenshots of the app. |
-| Shoulder surfing | Screenshots that look like cards, passwords, codes, recovery phrases or IDs are blurred until tapped. |
+| Shoulder surfing | Screenshots that look like cards, passwords, codes, recovery phrases or IDs are covered until you choose to show them. The picture is not even loaded. |
 | Other apps reading the gallery | The vault. Pictures are encrypted with AES-256-GCM and removed from the gallery. |
 | Losing a picture while moving it to the vault | The encrypted copy is opened and compared with the original before anything is deleted. If anything is unclear, both copies are kept. |
 | Voice searches | Recognised on the phone. If the phone cannot do that, voice search says so instead of using a server. |

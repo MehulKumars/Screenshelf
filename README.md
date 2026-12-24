@@ -2,10 +2,10 @@
 
 Find any screenshot by describing it. For Android and iOS.
 
-![Library, search, detail and tidy up screens](docs/images/preview.png)
+![The wall, spotlight search, the viewer, the shelf and tidy up](docs/images/preview.png)
 
 Search "shoes" and it finds the sneakers. Search "bill last month", type "sneekers" by mistake, or say it out loud. Every
-result is cropped to the part that matched, so you can read the answer without opening anything.
+result is cropped to the part that matched and lit there, so you can read the answer without opening anything.
 
 - **Sorted automatically** into receipts, tickets, chats, recipes, code and more, with tags and titles taken from the screenshot itself
 - **Works without text** too, by recognising what is in the picture
@@ -29,6 +29,7 @@ You need Node 22. For Android, Android Studio with JDK 17. For iOS, a Mac with X
     npm run android     # on a connected phone or emulator
     npm run ios
     npm run check       # types, lint and tests
+    node e2e/preview.mjs  # tries every gesture, with the preview running
 
 It uses its own native code, so it does not run in Expo Go.
 
@@ -43,4 +44,4 @@ It uses its own native code, so it does not run in Expo Go.
 | `modules/screenshot-reader` | Kotlin and Swift: finds screenshots, reads their text |
 | `e2e` | Made-up screenshots, and a test that drives the real app on an emulator |
 
-More: [plan](docs/PLAN.md), [research](docs/RESEARCH.md), [security](docs/SECURITY.md), [before launch](docs/LAUNCH.md)
+More: [plan](docs/PLAN.md), [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [security](docs/SECURITY.md), [before launch](docs/LAUNCH.md)

@@ -35,7 +35,8 @@ schema, ranking. Tested against real SQLite. Target: under 100 ms on 10,000 scre
 
 **2. Import and reading.** Native module, resumable indexing, background catch-up, deleted-photo cleanup.
 
-**3. Screens.** Library, search with voice, detail, collections, tidy up, settings, onboarding. Light and dark.
+**3. Screens.** Wall, live search with voice, full-screen viewer, shelf, collections, tidy up, settings, welcome. Light and
+dark. See [design](DESIGN.md).
 
 **4. Security.** Encrypted index, app lock, hidden app-switcher preview, vault, no internet permission on Android.
 
