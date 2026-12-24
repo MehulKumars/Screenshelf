@@ -75,7 +75,7 @@ export default function Home() {
       </Animated.View>
       {visited ? (
         <Animated.View style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, shelf]} pointerEvents={page === "shelf" ? "auto" : "none"} accessibilityElementsHidden={page !== "shelf"} importantForAccessibility={page === "shelf" ? "auto" : "no-hide-descendants"}>
-          <Shelf />
+          <Shelf active={page === "shelf"} />
         </Animated.View>
       ) : null}
       {searching ? <SearchLayer text={text} onText={setText} /> : null}

@@ -8,29 +8,33 @@ import { shade } from "@/core/tint";
 import type { Shot } from "@/db/library";
 import { useIndexState, useLoaded, useServices } from "@/state/hooks";
 import { Button, IconButton, T, Tap } from "./basics";
-import { count, plural } from "./dates";
+import { count } from "./dates";
 import { Icon, type IconName } from "./icons";
 import { Sheet } from "./sheet";
 import { type ImageShot, ShotImage } from "./shot-image";
 import { CATEGORY_COLOURS, GUTTER, type, useTheme } from "./theme";
 
 /** Everything sorted: a card for each kind of screenshot with a hand of its newest ones, then collections and tools. */
-export function Shelf() {
+export function Shelf({ active }: { active: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { library } = useServices();
-  const { revision } = useIndexState();
+  const { revision, waiting } = useIndexState();
+  // Nothing is reloaded while this page is hidden, and clutter is only counted once reading has finished.
+  const [version, setVersion] = useState(revision);
+  if (active && version !== revision) setVersion(revision);
+  const { data: tidy } = useLoaded(async () => (waiting ? undefined : library.clutter()), `${version}/${waiting > 0}`);
   const [adding, setAdding] = useState(false);
   const { data } = useLoaded(async () => {
     const counts = await library.categoryCounts();
     counts.sort((a, b) => Number(a.category === "other") - Number(b.category === "other") || b.count - a.count);
-    const [covers, collections, duplicates, codes, favourites] = await Promise.all([
-      Promise.all(counts.map((x) => library.list({ category: x.category }, 3))), library.collections(), library.duplicates(), library.oldCodes(), library.list({ favourite: true }, 3),
+    const [covers, collections, favourites] = await Promise.all([
+      Promise.all(counts.map((x) => library.list({ category: x.category }, 3))), library.collections(), library.list({ favourite: true }, 3),
     ]);
-    return { groups: counts.map((x, i) => ({ ...x, covers: covers[i]! })), collections, favourites, tidy: codes.length + duplicates.reduce((n, g) => n + g.length - 1, 0) };
-  }, String(revision));
+    return { groups: counts.map((x, i) => ({ ...x, covers: covers[i]! })), collections, favourites };
+  }, String(version));
 
   const card = (Math.min(width, 720) - GUTTER * 2 - 10) / 2;
   return (
@@ -70,7 +74,7 @@ export function Shelf() {
 
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Tool icon="vault" name="Vault" note="Locked away" width={card} onPress={() => router.push("/vault")} />
-          <Tool icon="tidy" name="Tidy up" note={data?.tidy ? plural(data.tidy, "to clear", "to clear") : "Nothing to clear"} width={card} onPress={() => router.push("/tidy")} />
+          <Tool icon="tidy" name="Tidy up" note={tidy ? `${count(tidy)} to clear` : waiting ? "After reading" : "Nothing to clear"} width={card} onPress={() => router.push("/tidy")} />
         </View>
       </ScrollView>
       <LinearGradient pointerEvents="none" colors={[c.bg, c.bg + "00"]} style={{ position: "absolute", left: 0, right: 0, top: 0, height: insets.top + 14 }} />

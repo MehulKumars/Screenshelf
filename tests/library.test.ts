@@ -108,6 +108,7 @@ describe("library", () => {
     const { library } = await sampleLibrary();
     const now = NOW.getTime();
     expect((await library.duplicates()).map((g) => g.map((x) => x.assetId))).toEqual([["boarding-pass-again", "boarding-pass"]]);
+    expect(await library.clutter(now)).toBe(2);
     const [otp] = await library.oldCodes(now);
     expect(otp!.assetId).toBe("otp");
     await library.setFavourite([otp!.id], true);

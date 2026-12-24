@@ -53,6 +53,12 @@ it("stays quick with 10,000 screenshots", { timeout: 240_000 }, async () => {
   await lib.duplicates();
   const duplicates = performance.now() - t0;
 
+  const t1 = performance.now();
+  const rows = await lib.list({}, 200_000);
+  const everything = performance.now() - t1;
+  expect(rows).toHaveLength(N);
+
+  console.log(`load all ${N} rows ${everything.toFixed(0)} ms`);
   console.log(`understand ${(understanding / N).toFixed(2)} ms each, save ${(saving / N).toFixed(2)} ms each, duplicates ${duplicates.toFixed(0)} ms`);
   console.log(times.map(([q, t]) => `${t.toFixed(0).padStart(4)} ms  ${q}`).join("\n"));
   for (const [q, t] of times) expect(t, q).toBeLessThan(400);

@@ -1,5 +1,5 @@
 import { category } from "@/core/categories";
-import { findDuplicates } from "@/core/similar";
+import { groupSame, lookalikes } from "@/core/similar";
 import { normalize, plainNumbers } from "@/core/text";
 import type { CategoryId, Entity, OcrLine, SensitiveKind, Understanding } from "@/core/types";
 import type { Db, Param, Tx } from "./driver";
@@ -353,15 +353,29 @@ export class Library {
 
   /** Groups of the same screenshot, best copy first: favourites, then the newest. */
   async duplicates(): Promise<Shot[][]> {
-    const rows = await this.db.all<{ id: number; hash: string; text: string }>(
-      "SELECT s.id, s.hash, substr(t.body, 1, 1500) text FROM shots s JOIN texts t ON t.shot_id = s.id WHERE s.status = 1 AND s.away_at IS NULL ORDER BY s.taken_at",
-    );
-    const groups = findDuplicates(rows);
+    const groups = await this.duplicateIds();
     const shots = new Map((await Promise.all(chunk(groups.flat(), 400).map((c) => this.byIds(c)))).flat().map((s) => [s.id, s]));
     return groups
       .map((g) => g.flatMap((id) => shots.get(id) ?? []).sort((a, b) => Number(b.favourite) - Number(a.favourite) || b.takenAt - a.takenAt))
       .filter((g) => g.length > 1)
       .sort((a, b) => b[0]!.takenAt - a[0]!.takenAt);
+  }
+
+  private async duplicateIds(): Promise<number[][]> {
+    const rows = await this.db.all<{ id: number; hash: string }>("SELECT id, hash FROM shots WHERE status = 1 AND away_at IS NULL ORDER BY taken_at");
+    const pairs = lookalikes(rows);
+    // Only pictures that already look the same are worth reading the text of.
+    const texts = new Map<number, string>();
+    for (const part of chunk([...new Set(pairs.flat())], 400)) {
+      const found = await this.db.all<{ id: number; text: string }>(`SELECT shot_id id, substr(body, 1, 1500) text FROM texts WHERE shot_id IN (${marks(part.length)})`, ...part);
+      for (const f of found) texts.set(f.id, f.text);
+    }
+    return groupSame(pairs, texts);
+  }
+
+  /** How many screenshots `duplicates` and `oldCodes` would suggest deleting. */
+  async clutter(now = Date.now()): Promise<number> {
+    return (await this.duplicateIds()).reduce((n, g) => n + g.length - 1, 0) + (await this.oldCodes(now)).length;
   }
 
   /** One-time codes stop working within minutes. Anything kept on purpose is left out. */

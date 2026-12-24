@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { appFromFilename, dateFromFilename } from "@/core/apps";
 import { extractEntities, findSensitive, luhn, verhoeff } from "@/core/entities";
 import { cleanLines } from "@/core/lines";
-import { findDuplicates, hashDistance } from "@/core/similar";
+import { groupSame, hashDistance, lookalikes } from "@/core/similar";
 import { tokenize } from "@/core/text";
 import type { OcrLine } from "@/core/types";
 import { fixtures, read } from "./fixtures";
@@ -106,6 +106,8 @@ describe("duplicates", () => {
   });
   it("needs the text to agree as well as the picture", () => {
     const h = "a1b2c3d4e5f60718";
-    expect(findDuplicates([{ id: 1, hash: h, text: "hello there rohan" }, { id: 2, hash: h, text: "see you tomorrow meera" }, { id: 3, hash: h, text: "hello there rohan" }])).toEqual([[1, 3]]);
+    const pairs = lookalikes([{ id: 1, hash: h }, { id: 2, hash: h }, { id: 3, hash: h }, { id: 4, hash: "0000000000000000" }]);
+    expect(pairs).toHaveLength(3);
+    expect(groupSame(pairs, new Map([[1, "hello there rohan"], [2, "see you tomorrow meera"], [3, "hello there rohan"]]))).toEqual([[1, 3]]);
   });
 });
