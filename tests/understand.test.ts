@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { appFromFilename } from "@/core/apps";
+import { extractEntities, findSensitive, luhn, verhoeff } from "@/core/entities";
+import { cleanLines } from "@/core/lines";
+import { findDuplicates, hashDistance } from "@/core/similar";
+import { tokenize } from "@/core/text";
+import type { OcrLine } from "@/core/types";
+import { fixtures, read } from "./fixtures";
+
+const byId = Object.fromEntries(fixtures.map((f) => [f.id, read(f)]));
+
+describe("categories", () => {
+  it.each([
+    ["boarding-pass", "travel"], ["train-ticket", "travel"], ["sneakers", "shopping"], ["laptop", "shopping"], ["chat-goa", "chats"], ["payment", "money"],
+    ["electricity-bill", "money"], ["recipe", "food"], ["food-order", "food"], ["otp", "logins"], ["wifi", "logins"], ["type-error", "code"], ["shader-error", "code"],
+    ["article", "reading"], ["map", "places"], ["post", "social"], ["concert", "events"], ["meeting", "events"], ["blood-test", "health"], ["workout", "health"],
+    ["song", "media"], ["victory", "games"],
+  ])("%s is %s", (id, category) => expect(byId[id]!.category).toBe(category));
+});
+
+describe("titles", () => {
+  it.each([
+    ["boarding-pass", "Boarding pass"], ["sneakers", "Court Low Sneakers"], ["article", "Why old maps get the coastline wrong"], ["recipe", "Paneer butter masala"],
+    ["chat-goa", "Rohan Bhalla"], ["concert", "MONSOON STATIC"], ["cat", "Cat"], ["hindi-notice", "सोसाइटी की बैठक"],
+  ])("%s", (id, title) => expect(byId[id]!.title).toBe(title));
+
+  it("never puts a secret in a title or tag", () => {
+    expect(byId.recovery!.title).toBe("Recovery phrase");
+    expect(byId.recovery!.tags).toEqual([]);
+    expect(byId.wifi!.title).toBe("Password");
+    expect(byId.wifi!.tags.join()).not.toContain("marigold");
+  });
+  it("leaves out the clock and battery", () => {
+    for (const u of Object.values(byId)) expect(u.text).not.toMatch(/5G 82%/);
+  });
+});
+
+describe("private screenshots", () => {
+  it.each([
+    ["4111 1111 1111 1111", "card"], ["Card 5500-0000-0000-0004 exp 09/28", "card"], ["Password: hunter22", "password"], ["Your OTP is 482913", "code"],
+    ["G-482913 is your verification code", "code"], ["Write down your recovery phrase", "recovery"], ["Permanent Account Number ABCPE1234F", "id"],
+  ])("%s", (t, kind) => expect(findSensitive(t)).toBe(kind));
+
+  it.each(["Order 4111 1111 1111 1112 shipped", "Forgot password?", "Meeting in 2026 at 1730", "UPI transaction ID 634918820457", "Tracking 1234 5678 9012"])(
+    "%s is fine", (t) => expect(findSensitive(t)).toBeNull());
+
+  it("checks check digits", () => {
+    expect(luhn("4111111111111111")).toBe(true);
+    expect(luhn("4111111111111112")).toBe(false);
+    expect(verhoeff("2363")).toBe(true);
+    expect(verhoeff("2364")).toBe(false);
+  });
+});
+
+describe("details", () => {
+  const kinds = (t: string) => extractEntities(t).map((e) => `${e.kind} ${e.value}`);
+  it("pulls out links, addresses, numbers and amounts", () => {
+    expect(kinds("Visit https://example.com/a?b=1, or mail hi@example.com")).toEqual(["email hi@example.com", "link https://example.com/a?b=1"]);
+    expect(kinds("Call +91 98111 04527 now")).toEqual(["phone +91 98111 04527"]);
+    expect(kinds("Total ₹1,24,990.00 or Rs. 500")).toEqual(["amount ₹1,24,990.00", "amount Rs. 500"]);
+    expect(kinds("pay rohan@okaxis")).toEqual(["upi rohan@okaxis"]);
+  });
+  it("does not mistake ordinary text for them", () => {
+    expect(kinds("index.tsx line 42. Version 1.2.3 on 2026-12-24 at 10.30")).toEqual([]);
+    expect(kinds("PNR 284 610 7735")).toEqual([]);
+  });
+});
+
+describe("app names from filenames", () => {
+  it.each([
+    ["Screenshot_20260812-101500_WhatsApp.jpg", "WhatsApp"], ["Screenshot_2026-08-12-10-15-00-123_com.whatsapp.jpg", "WhatsApp"], ["Screenshot_20260812-101500.png", null],
+    ["Screenshot_20260812_101500_Google Pay.jpg", "Google Pay"], ["Screenshot_2026-08-12-10-15-00-123_com.unknown.thing.jpg", null], ["Screenshot_20260812-101500_One UI Home.jpg", null],
+    ["IMG_0042.PNG", null],
+  ])("%s", (f, app) => expect(appFromFilename(f)).toBe(app));
+});
+
+describe("recogniser clean-up", () => {
+  const line = (t: string, x: number, y: number, w: number, c?: number): OcrLine => ({ t, x, y, w, h: 0.02, c });
+  it("drops repeats, pieces and doubtful lines", () => {
+    const out = cleanLines([line("Order total 815", 0.1, 0.5, 0.6), line("Order total", 0.1, 0.5, 0.4), line("Order tota1 815", 0.1, 0.501, 0.6), line("zx", 0.1, 0.7, 0.1, 0.1)], 1080, 2400);
+    expect(out.map((l) => l.t)).toEqual(["Order total 815"]);
+  });
+  it("reads across rows, then down", () => {
+    const out = cleanLines([line("b", 0.6, 0.301, 0.2), line("c", 0.1, 0.4, 0.2), line("a", 0.1, 0.3, 0.2)], 1080, 2400);
+    expect(out.map((l) => l.t)).toEqual(["a", "b", "c"]);
+  });
+  it("keeps a time that is part of the content", () => {
+    expect(cleanLines([line("9:41", 0.05, 0.015, 0.1), line("7:55", 0.05, 0.5, 0.1)], 1080, 2400).map((l) => l.t)).toEqual(["7:55"]);
+  });
+  it("keeps Hindi words whole", () => expect(tokenize("पानी की समस्या")).toEqual(["पानी", "की", "समस्या"]));
+});
+
+describe("duplicates", () => {
+  it("measures distance", () => {
+    expect(hashDistance("0000000000000000", "0000000000000007")).toBe(3);
+    expect(hashDistance("ffffffffffffffff", "0000000000000000")).toBe(64);
+  });
+  it("needs the text to agree as well as the picture", () => {
+    const h = "a1b2c3d4e5f60718";
+    expect(findDuplicates([{ id: 1, hash: h, text: "hello there rohan" }, { id: 2, hash: h, text: "see you tomorrow meera" }, { id: 3, hash: h, text: "hello there rohan" }])).toEqual([[1, 3]]);
+  });
+});

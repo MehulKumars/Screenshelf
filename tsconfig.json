@@ -4,7 +4,7 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
-    "paths": { "@/*": ["./src/*"], "trove-native": ["./modules/trove-native/src"] }
+    "paths": { "@/*": ["./src/*"], "screenshot-reader": ["./modules/screenshot-reader/src"] }
   },
   "include": ["src", "modules", "plugins", "tests", "app.config.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
 }

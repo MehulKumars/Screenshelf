@@ -4,7 +4,7 @@ Find any screenshot by describing it. Everything happens on the phone.
 
 ## Architecture
 
-    Photo library ──> modules/trove-native (Kotlin / Swift)
+    Photo library ──> modules/screenshot-reader (Kotlin / Swift)
                       list screenshots, read text, label picture, fingerprint
                               │
                               ▼
