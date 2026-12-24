@@ -6,11 +6,14 @@
   @font-face { font-family: HG; font-weight: 700; src: url(/fonts/700Bold/HostGrotesk_700Bold.ttf); }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: HG; color: #fff; }
+  body { transform-origin: 960px 520px; }
   .full { position: absolute; inset: 0; }
-  #wall { transform-origin: 960px 540px; }
-  .tile { position: absolute; width: 250px; height: 430px; border-radius: 26px; background-size: cover; background-position: top; }
-  #hero { position: absolute; width: 250px; height: 430px; border-radius: 26px; overflow: hidden; background: #fff; }
-  #hero img { width: 100%; display: block; }
+  #eye, #front { perspective: 1500px; perspective-origin: 960px 500px; }
+  #plane, #hero { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+  .tile { position: absolute; width: 250px; height: 430px; border-radius: 26px; background-size: cover; background-position: top; backface-visibility: hidden; }
+  #card { position: absolute; left: -125px; top: -215px; width: 250px; height: 430px; border-radius: 26px; overflow: hidden; background: #fff; }
+  #card img { width: 100%; display: block; }
+  #haze { background: linear-gradient(#000 4%, #000000d9 17%, #00000000 52%); }
   #dim { background: #000; }
   #shade { position: absolute; inset: 0; background: #17130f; }
   #chip { position: absolute; left: 95.5px; top: 233.5px; width: 82px; height: 26px; border-radius: 7px; background: url(/samples/Screenshot_20261219-210500_Kosh.png) -95.5px -233.5px / 250px auto; }
@@ -21,109 +24,150 @@
   #pill { position: absolute; left: 50%; height: 132px; border-radius: 66px; background: #1c1c1f; display: flex; align-items: center; padding: 0 56px 0 46px; gap: 26px; font-weight: 700; font-size: 58px; letter-spacing: -0.03em; white-space: nowrap; box-shadow: 0 0 0 1.5px #ffffff1c, 0 30px 80px #000a; }
   #pill svg { width: 50px; height: 50px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; flex: none; }
   #caret { width: 6px; height: 62px; border-radius: 3px; background: #ffc92e; margin-left: -20px; }
-  #title { display: flex; align-items: center; justify-content: center; gap: 54px; }
-  #title img { width: 214px; height: 214px; }
-  #title b { font-size: 214px; letter-spacing: -0.055em; line-height: 1; padding-bottom: 0.08em; }
+  #logo { position: absolute; left: 0; top: 0; width: 214px; height: 214px; margin: -107px; }
+  #logo div { position: absolute; }
+  #logo .l { left: 27.6px; top: 50.6px; width: 75.4px; height: 135.2px; border-radius: 14.4px; background: linear-gradient(#8d5bea, #4a2aa3); transform-origin: 37.7px 130.6px; }
+  #logo .r { left: 111px; top: 50.6px; width: 75.4px; height: 135.2px; border-radius: 14.4px; background: linear-gradient(#ff8a5c, #d5432f); transform-origin: 37.7px 130.6px; }
+  #logo .c { left: 65px; top: 29.3px; width: 84px; height: 157.6px; border-radius: 16px; background: #fff; overflow: hidden; transform-origin: 50% 50%; box-shadow: 0 5px 16px #0006; }
+  #logo .c i { position: absolute; left: 13.8px; border-radius: 5px; }
+  #logo .c img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  #name { position: absolute; left: 0; top: 0; font-weight: 700; font-size: 214px; letter-spacing: -0.055em; line-height: 1; white-space: nowrap; }
 </style>
-<svg width="0" height="0" style="position:absolute"><filter id="speed" x="0" y="-20%" width="100%" height="140%"><feGaussianBlur id="streak" stdDeviation="0 0" /></filter></svg>
-<div id="opening" class="full">
-  <div id="wall" class="full"></div>
-  <div id="dim" class="full"></div>
-  <div id="hero"><img src="/samples/Screenshot_20261219-210500_Kosh.png" /><div id="shade"></div><div id="chip"></div><div id="mark"></div></div>
-  <div id="line" class="big" style="left: 150px; top: 372px; font-size: 176px"><div class="row"><span>It’s in here</span></div><div class="row"><span>somewhere</span></div></div>
-</div>
-<div id="title" class="full"><img src="/assets-app/splash.png" /><div class="row"><b><span id="name">Screenshelf</span></b></div></div>
-<div id="pill"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.500 15.500 20 20" /></svg><span id="typed"></span><i id="caret"></i></div>
+<div id="eye" class="full"><div id="plane"></div></div>
+<div id="haze" class="full"></div>
+<div id="dim" class="full"></div>
+<div id="front" class="full"><div id="hero"><div id="card"><img src="/samples/Screenshot_20261219-210500_Kosh.png" /><div id="shade"></div><div id="chip"></div><div id="mark"></div></div></div></div>
+<div id="line" class="big" style="left: 140px; top: 640px; font-size: 176px"><div class="row"><span>It’s in here</span></div><div class="row"><span>somewhere</span></div></div>
+<div id="name"><span id="letters">Screenshelf</span></div>
+<div id="logo"><div class="l"></div><div class="r"></div><div class="c"><i style="top:34.5px;width:33.9px;height:8.6px;background:#d6d6dc"></i><i style="top:53.5px;width:56.4px;height:15px;background:#0b0b0c"></i><i style="top:73.6px;width:56.4px;height:5.75px;background:#ffc92e"></i><i style="top:90.9px;width:45.4px;height:8.6px;background:#d6d6dc"></i><i style="top:107px;width:28.8px;height:8.6px;background:#d6d6dc"></i><img src="/samples/Screenshot_20261219-210500_Kosh.png" /></div></div>
+<div id="pill"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 20 20" /></svg><span id="typed"></span><i id="caret"></i></div>
 <script>
   const $ = (id) => document.getElementById(id);
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const at = (t, from, len) => clamp((t - from) / len);
   const out = (x) => 1 - Math.pow(1 - clamp(x), 4);
-  const both = (x) => ((x = clamp(x)) < 0.5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2);
-  /** A spring that passes its mark slightly, like the ones in the app. */
-  const spring = (t, from, k = 190, c = 21) => { const s = Math.max(0, t - from), w = Math.sqrt(k - (c * c) / 4); return 1 - Math.exp((-c / 2) * s) * (Math.cos(w * s) + (c / 2 / w) * Math.sin(w * s)); };
+  const both = (x) => ((x = clamp(x)) < 0.5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2);
+  const soft = (x) => ((x = clamp(x)) * x * (3 - 2 * x));
+  const mix = (a, b, k) => a + (b - a) * k;
+  /** A spring that barely passes its mark, like the ones in the app. */
+  const spring = (t, from, k = 190, c = 21) => { const s = Math.max(0, t - from), w = Math.sqrt(Math.max(k - (c * c) / 4, 0.01)); return 1 - Math.exp((-c / 2) * s) * (Math.cos(w * s) + (c / 2 / w) * Math.sin(w * s)); };
   const FILES = ["20261223-100500_Calendar", "20261222-004100_Spotify", "20261221-190200_WhatsApp", "20261218-204700_Dabba", "20261217-135500_X", "20261216-013300_Emberfall", "20261215-113200_PayMitra", "20261214-071500_Stride", "20261213-173000_Marg", "20261212-182000_Instagram", "20261211-061200_Skylark", "20261210-034200", "20261208-231400_WhatsApp", "20261205-202000_Instagram", "20261203-021700_Chrome", "20261130-221100_WhatsApp", "20261128-101000_Gmail", "20261125-225800_Kosh", "20261121-080900_Chrome", "20261117-143600_Pinterest", "20261109-152600_Chrome", "20261102-184000_RailMitra", "20261030-124400_Drive", "20261018-192200_Chrome", "20261006-095000_LinkedIn"].map((f) => `url(/samples/Screenshot_${f}.png)`);
-  const COLS = 10, ROWS = 8, W = 264, H = 444, LOOP = ROWS * H, MID = 5;
-  const PACE = [1, 0.86, 1.1, 0.93, 1.05, 1, 0.9, 1.12, 0.96, 1.04];
+  const SHOE = "url(/samples/Screenshot_20261219-210500_Kosh.png)";
+  const COLS = 15, ROWS = 11, W = 266, H = 446, LOOP = ROWS * H, MID = 7;
+  const PACE = [1, 0.9, 1.08, 0.95, 1.05, 0.92, 1.06, 1, 0.93, 1.07, 0.96, 1.04, 0.9, 1.1, 0.97];
   const tiles = [];
   for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) {
     const d = document.createElement("div");
     d.className = "tile";
-    // The first tile of this column is the one that ends up in the middle.
-    d.style.backgroundImage = x === MID && y === 0 ? "url(/samples/Screenshot_20261219-210500_Kosh.png)" : FILES[(x * 7 + y * 3 + (x * y) % 5) % FILES.length];
-    $("wall").append(d);
+    // The first tile of the middle column is the one that ends up in front of us.
+    d.style.backgroundImage = x === MID && y === 0 ? SHOE : FILES[(x * 7 + y * 3 + ((x * y) % 5)) % FILES.length];
+    $("plane").append(d);
     tiles.push({ d, x, y });
   }
-  // How far the wall has run. It gathers speed until 4 s, then stops dead over the next 0.9 s.
+  // How far the wall has run. It gathers speed until 3.9 s, then comes to rest by 5.1.
+  const TOP = 3.9, REST = 1.2, V = 60 + 7.4 * 4 * TOP ** 3;
   const run = (t) => {
-    const a = Math.min(t, 4), fast = 70 * a + 9.2 * a ** 4;
-    const v = 70 + 9.2 * 4 * 64;
-    const s = Math.min(Math.max(t - 4, 0), 0.9);
-    return fast + v * (s - (s * s) / 1.8);
+    const a = Math.min(t, TOP), s = Math.min(Math.max(t - TOP, 0), REST) / REST;
+    return 60 * a + 7.4 * a ** 4 + V * REST * ((1 - (1 - s) ** 3) / 3);
   };
-  const STOP = run(5);
-  const type = (text, t, from, per) => text.slice(0, Math.max(0, Math.floor((t - from) / per) + 1) * (t >= from ? 1 : 0));
+  const STOP = run(9);
   let mode = "opening";
-  window.plan = (p) => { mode = p.mode; };
-  const rows = (el, t, from, until) => [...el.querySelectorAll("span")].forEach((s, n) => { s.style.transform = `translateY(${(1 - out(at(t, from + n * 0.08, 0.65)) + both(at(t, until + n * 0.04, 0.32))) * 114}%)`; });
+  window.plan = (p) => { mode = p.mode; $("logo").querySelector("img").style.display = p.mode === "opening" ? "block" : "none"; };
+  const rows = (el, t, from, until) => [...el.querySelectorAll("span")].forEach((s, n) => { s.style.transform = `translateY(${(1 - out(at(t, from + n * 0.08, 0.7)) + both(at(t, until + n * 0.04, 0.34))) * 114}%)`; });
+  const write = (text, t, from, per) => text.slice(0, t < from ? 0 : Math.floor((t - from) / per) + 1);
+
+  /** The wall lies almost flat and we fly low over it, coming up as it slows. */
+  const tilt = (t) => {
+    const k = soft(at(t, 0, 4)), up = both(at(t, 3.9, 1.5));
+    return { rx: mix(mix(34, 57, k), 40, up), rz: mix(mix(-30, -20, k), -15, up), z: mix(mix(-420, 60, k), -90, up), y: mix(560, 590, k) - 60 * up };
+  };
+  const lay = (w) => `translate3d(960px, ${w.y}px, ${w.z}px) rotateX(${w.rx}deg) rotateZ(${w.rz}deg)`;
 
   window.seek = (t) => {
-    const T = mode === "opening";
-    $("opening").style.display = T && t < 8 ? "block" : "none";
-    $("title").style.display = T && t >= 8 ? "flex" : "none";
-    if (T && t < 8) {
-      const gone = run(t);
+    const T = mode === "opening", end = !T;
+    // ---- the wall
+    const wall = (T && t < 8.6) || end;
+    $("eye").style.display = $("haze").style.display = wall ? "block" : "none";
+    if (wall) {
+      const gone = T ? run(t) : 400 + t * 46;
       for (const { d, x, y } of tiles) {
-        const p = PACE[x], end = x === MID ? 325 + H * 1.6 : 0;
-        const top = (((y * H - gone * p + STOP * p + end + (x % 2) * 190 * (x === MID ? 0 : 1)) % LOOP) + LOOP) % LOOP - H * 1.6;
-        d.style.transform = `translate(${960 - (MID + 0.5) * W + x * W + 7}px, ${top}px)`;
-        d.style.visibility = x === MID && y === 0 && t >= 4.95 ? "hidden" : "visible";
+        const p = PACE[x], shift = x === MID ? 0 : (x % 2) * 190;
+        const top = ((((y * H - gone * p + STOP * p + shift + LOOP / 2) % LOOP) + LOOP) % LOOP) - LOOP / 2 - 215;
+        d.style.transform = `translate(${(x - MID) * W - 125}px, ${top}px)`;
+        d.style.visibility = T && x === MID && y === 0 && t >= 5.2 ? "hidden" : "visible";
       }
-      const lift = spring(t, 6, 150, 20);
-      // As much streak as a camera would give it at this speed.
-      const speed = (run(t + 1 / 60) - run(t - 1 / 60)) * 30;
-      $("streak").setAttribute("stdDeviation", `0 ${Math.min(speed / 30 / 5.5, 22)}`);
-      $("wall").style.filter = speed > 240 ? "url(#speed)" : "none";
-      const lit = both(at(t, 6.42, 0.35));
-      $("shade").style.opacity = 0.44 * lit;
-      $("chip").style.transform = `scale(${1 + 0.13 * spring(t, 6.5, 260, 20)})`;
-      $("chip").style.visibility = t >= 6.42 ? "visible" : "hidden";
-      $("mark").style.transform = `scale(${both(at(t, 6.62, 0.34))}, 1)`;
-      const grow = 1 + 0.06 * at(t, 0, 6);
-      $("wall").style.transform = `rotate(-9deg) scale(${grow})`;
-      const dark = 0.62 * both(at(t, 0.7, 0.7)) * (1 - both(at(t, 3.7, 0.5))) + 0.9 * out(at(t, 6, 0.5));
-      $("dim").style.opacity = Math.min(dark, 0.9);
-      rows($("line"), t, 1, 3.6);
-      $("line").style.visibility = t < 1 || t > 4.2 ? "hidden" : "visible";
-      const h = $("hero").style;
-      h.display = t >= 4.95 ? "block" : "none";
-      h.left = "835px"; h.top = "325px";
-      // Starts exactly in its place on the tilted wall, then comes forward and straightens up.
-      h.transform = `translate(${-0 * lift}px, ${-70 * lift}px) rotate(${-9 * (1 - lift)}deg) scale(${grow + (1.93 - grow) * lift})`;
-      h.boxShadow = `0 ${30 * lift}px ${70 * lift}px #000b`;
+      $("plane").style.transform = lay(T ? tilt(t) : { rx: 57, rz: -20 + t * 0.7, z: 40, y: 640 });
     }
-    if (T && t >= 8) {
-      $("name").style.cssText = `display:inline-block;transform:translateY(${(1 - out(at(t, 8.02, 0.7))) * 112}%)`;
-      const s = spring(t, 8, 230, 19);
-      $("title").querySelector("img").style.transform = `scale(${0.4 + 0.6 * s}) rotate(${-24 * (1 - s)}deg)`;
-      $("title").style.transform = `scale(${1 + 0.02 * (t - 8)})`;
+    // ---- one screenshot comes up out of it
+    const lift = spring(t, 6, 105, 19), h = $("hero");
+    h.style.display = T && t >= 5.2 && t < 8 ? "block" : "none";
+    if (T && t >= 5.2 && t < 8) {
+      const w = tilt(t), arc = Math.sin(Math.PI * clamp(lift)) * 90;
+      h.style.transform = `translate3d(960px, ${mix(w.y, 468, lift)}px, ${mix(w.z, 0, lift) + arc}px) rotateX(${w.rx * (1 - lift)}deg) rotateY(${arc * 0.12 - 5 * lift + 5 * soft(at(t, 6.4, 1.6))}deg) rotateZ(${w.rz * (1 - lift)}deg) scale(${mix(1, 1.86, lift) * (1 + 0.012 * at(t, 6.6, 1.4))})`;
+      $("card").style.boxShadow = `0 ${26 * lift}px ${60 * lift}px #000c`;
+      const lit = both(at(t, 6.45, 0.4));
+      $("shade").style.opacity = 0.32 * lit;
+      $("chip").style.visibility = t >= 6.45 ? "visible" : "hidden";
+      $("chip").style.transform = `scale(${1 + 0.13 * spring(t, 6.5, 200, 20)})`;
+      $("mark").style.transform = `scale(${both(at(t, 6.55, 0.45))}, 1)`;
     }
-    if (!T) {
-      $("title").style.display = "flex";
-      const q = spring(t, 0, 230, 21);
-      $("title").style.transform = `translateY(${-120 + (1 - q) * 60}px) scale(${0.62 * (0.9 + 0.1 * q)})`;
-      $("title").style.opacity = clamp(t * 6);
+    const dark = T ? 0.5 * both(at(t, 0.7, 0.8)) * (1 - both(at(t, 3.5, 0.6))) + 0.86 * out(at(t, 6, 0.6)) + 0.14 * both(at(t, 7.9, 0.5)) : 0.84;
+    $("dim").style.opacity = Math.min(dark, 1);
+    rows($("line"), t, 1, 3.4);
+    $("line").style.visibility = T && t >= 1 && t < 4.1 ? "visible" : "hidden";
+
+    // ---- and becomes the middle card of the icon
+    const logo = $("logo").style, L0 = 8;
+    const on = T ? t >= L0 : true;
+    logo.display = $("name").style.display = on ? "block" : "none";
+    if (on) {
+      const settle = T ? both(at(t, 8.62, 0.85)) : 1;
+      const size = T ? mix(1.72, 1, settle) * (1 + 0.012 * (t - 8)) : 0.62;
+      const x = T ? mix(960, 422, settle) : 640, y = T ? 540 : 440;
+      const born = T ? 1 : spring(t, 0.05, 170, 22);
+      logo.transform = `translate(${x}px, ${y + (1 - born) * 60}px) scale(${size * (T ? 1 : 0.92 + 0.08 * born)})`;
+      logo.opacity = T ? 1 : clamp(t * 5);
+      const c = $("logo").querySelector(".c"), l = $("logo").querySelector(".l"), r = $("logo").querySelector(".r");
+      if (T) {
+        const s = spring(t, L0, 150, 22);
+        // From exactly where the big card was: 465 x 800 around (960, 468).
+        const sx = mix(465 / (84 * 1.72), 1, s), sy = mix(800 / (157.6 * 1.72), 1, s);
+        c.style.transform = `translate(0, ${mix(-41.8, 0, s)}px) scale(${sx}, ${sy})`;
+        c.style.borderRadius = `${16 / Math.max(sx, 1) + 2 * (1 - clamp(s))}px`;
+        $("logo").querySelector("img").style.opacity = 1 - soft(at(t, L0 + 0.08, 0.34));
+        const fan = spring(t, L0 + 0.3, 170, 17);
+        l.style.transform = `rotate(${-13 * fan}deg)`; r.style.transform = `rotate(${13 * fan}deg)`;
+        l.style.opacity = r.style.opacity = t > L0 + 0.26 ? 1 : 0;
+      } else {
+        const fan = spring(t, 0.15, 150, 16);
+        l.style.transform = `rotate(${-13 * fan}deg)`; r.style.transform = `rotate(${13 * fan}deg)`;
+      }
+      const shown = T ? out(at(t, 8.86, 0.9)) : out(at(t, 0.35, 0.8));
+      const nx = T ? x + 107 * size + 46 : x + 107 * size + 30, scale = T ? 1 + 0.012 * (t - 8) : 0.62;
+      $("name").style.transform = `translate(${nx}px, ${y - 118 * scale + (1 - born) * 60}px) scale(${scale})`;
+      $("name").style.transformOrigin = "0 0";
+      $("name").style.clipPath = "inset(-10% -10% -14% 0)";
+      $("letters").style.cssText = `display:inline-block;transform:translateX(${(1 - shown) * -104}%)`;
     }
-    // The search pill: "shoes" in the opening, the address at the end.
-    const p = $("pill").style, from = T ? 4.5 : 0.5;
-    p.display = t >= from && (!T || t < 8) ? "flex" : "none";
-    const word = T ? type("shoes", t, 5, 0.11) : type("github.com/MehulKumars/Screenshelf", t, 1, 0.042);
-    $("typed").textContent = word;
-    $("caret").style.opacity = (t * 2) % 1 < 0.55 || (T ? t > 5 && t < 5.7 : t > 1 && t < 2.6) ? 1 : 0;
-    const s = spring(t, from, 260, 22);
-    p.top = T ? "838px" : "560px";
-    p.transform = `translate(-50%, ${(1 - s) * 190}px) scale(${0.86 + 0.14 * s})`;
-    p.opacity = clamp(s * 2.4);
+
+    // ---- the search field: "shoes" in the opening, the address at the end
+    const p = $("pill").style, from = T ? 4.75 : 0.9;
+    p.display = t >= from && (!T || t < 8.4) ? "flex" : "none";
+    $("typed").textContent = T ? write("shoes", t, 5.35, 0.09) : write("github.com/MehulKumars/Screenshelf", t, 1.45, 0.034);
+    const busy = T ? t > 5.2 && t < 6.1 : t > 1.3 && t < 2.9;
+    $("caret").style.opacity = busy || (t * 2) % 1 < 0.55 ? 1 : 0;
+    const s = spring(t, from, 190, 23), away = T ? both(at(t, 7.85, 0.4)) : 0;
+    p.top = T ? "846px" : "566px";
+    p.transform = `translate(-50%, ${(1 - s) * 150 + away * 330}px) scale(${0.9 + 0.1 * s})`;
+    p.opacity = clamp(s * 2.2);
     p.minWidth = T ? "560px" : "0";
+  };
+  // At the end everything keeps coming very slightly closer, so the last seconds are not a still.
+  const draw = window.seek;
+  window.seek = (t) => { draw(t); if (mode !== "opening") document.body.style.transform = `scale(${1 + 0.0075 * t})`; };
+  window.probe = (t) => {
+    if (mode !== "opening") return [t < 1 ? 400 * out(at(t, 0.35, 0.8)) : 0];
+    const l = spring(t, 6, 105, 19), s = spring(t, 8, 150, 22), m = both(at(t, 8.62, 0.85));
+    return [run(Math.min(t, 6)) * 0.95, tilt(t).rx * 14, l * 640, t >= 8 ? s * 420 : 0, m * 540, out(at(t, 8.86, 0.9)) * 900];
   };
 </script>

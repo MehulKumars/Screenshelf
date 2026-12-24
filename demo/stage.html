@@ -6,80 +6,122 @@
   @font-face { font-family: HG; font-weight: 700; src: url(/fonts/700Bold/HostGrotesk_700Bold.ttf); }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; font-family: HG; }
-  #stage, #floor, #rise { position: absolute; inset: 0; }
-  #rise { transform: translateY(100%); }
-  #camera { position: absolute; inset: 0; transform-origin: 0 0; }
-  #phone { position: absolute; left: 1216px; top: 60px; width: 438px; height: 960px; border-radius: 66px; background: #050506; box-shadow: 0 0 0 1.5px #3a3a3f, 0 34px 90px #00000059; }
+  .floor { position: absolute; inset: 0; }
+  .words { position: absolute; font-weight: 700; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; }
+  .row { overflow: hidden; padding: 0.02em 0.06em 0.15em 0; margin-bottom: -0.1em; }
+  .row span { display: inline-block; }
+  .typed { display: flex; align-items: center; height: 1.1em; }
+  .typed i { width: 0.045em; height: 0.8em; border-radius: 0.03em; background: #ffc92e; margin-left: 0.07em; }
+  .sub { font-weight: 500; letter-spacing: -0.03em; font-size: 74px; margin-top: 10px; }
+  #world { position: absolute; inset: 0; perspective: 2300px; }
+  #phone { position: absolute; left: 0; top: 0; width: 438px; height: 960px; transform-origin: 0 0; transform-style: preserve-3d; }
+  #phone > div { position: absolute; }
+  .side { inset: 0; border-radius: 66px; background: #26262a; }
+  #shadow { left: 8%; right: 8%; top: 10%; bottom: 2%; border-radius: 90px; background: #000; filter: blur(46px); opacity: 0.42; }
+  #face { inset: 0; border-radius: 66px; background: #050506; box-shadow: inset 0 0 0 1.5px #55555c; overflow: hidden; }
   #screen { position: absolute; left: 11px; top: 11px; width: 416px; height: 938px; border-radius: 55px; overflow: hidden; background: #000; }
   iframe { width: 416px; height: 938px; border: 0; }
   /* Sits over the edge of the screen, where a hairline of the pages behind would otherwise shine through. */
-  #rim { position: absolute; left: 9.5px; top: 9.5px; width: 419px; height: 941px; border-radius: 56.5px; border: 3px solid #050506; pointer-events: none; }
+  #rim { position: absolute; left: 9.5px; top: 9.5px; width: 419px; height: 941px; border-radius: 56.5px; border: 3px solid #050506; }
+  #rim, #bar, #touch { pointer-events: none; }
   #bar { position: absolute; left: 0; right: 0; top: 0; height: 46px; padding: 15px 30px 0; font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; color: #fff; }
   #bar svg { height: 13px; fill: currentColor; margin-top: 3px; }
-  #touch { position: absolute; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: #ffffff52; box-shadow: 0 0 0 1.5px #ffffffb0, 0 2px 14px #0005; opacity: 0; }
-  #words { position: absolute; left: 140px; top: 0; height: 1080px; width: 1040px; display: flex; flex-direction: column; justify-content: center; font-weight: 700; font-size: 168px; line-height: 1; letter-spacing: -0.045em; color: #fff; }
-  #words .row { overflow: hidden; padding: 0.02em 0 0.14em; margin-bottom: -0.1em; }
-  #words .row span { display: inline-block; white-space: nowrap; }
+  #touch { position: absolute; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: #ffffff4a; box-shadow: 0 0 0 1.5px #ffffff9c, 0 2px 14px #0005; opacity: 0; }
 </style>
-<div id="stage">
-  <div id="floor"></div><div id="rise"></div>
-  <div id="camera">
-    <div id="words"></div>
-    <div id="phone"><div id="screen">
-      <iframe id="app"></iframe>
-      <div id="bar"><span>9:41</span><svg viewBox="0 0 62 13"><path d="M0 9h3v4H0zM5 6.5h3V13H5zM10 3.5h3V13h-3zM15 0h3v13h-3z"/><path d="M36 1.2a11 11 0 0 1 7.4 2.9l-1.5 1.6a8.7 8.7 0 0 0-11.8 0l-1.5-1.6A11 11 0 0 1 36 1.2zm0 4a7 7 0 0 1 4.7 1.8L36 12.2 31.300 7A7 7 0 0 1 36 5.200z" transform="translate(-6)"/><rect x="42" y=".5" width="17" height="12" rx="3.600"/><rect x="60" y="4.200" width="1.800" height="4.600" rx=".9"/></svg></div>
-      <div id="touch"></div>
-    </div><div id="rim"></div></div>
-  </div>
-</div>
+<div id="A" class="floor"></div><div id="B" class="floor"></div>
+<div id="world"><div id="phone">
+  <div id="shadow"></div>
+  <div id="face"><div id="screen">
+    <iframe id="app"></iframe>
+    <div id="bar"><span>9:41</span><svg viewBox="0 0 62 13"><path d="M0 9h3v4H0zM5 6.5h3V13H5zM10 3.5h3V13h-3zM15 0h3v13h-3z"/><path d="M36 1.2a11 11 0 0 1 7.4 2.9l-1.5 1.6a8.7 8.7 0 0 0-11.8 0l-1.5-1.6A11 11 0 0 1 36 1.2zm0 4a7 7 0 0 1 4.7 1.8L36 12.2 31.3 7A7 7 0 0 1 36 5.2z" transform="translate(-6)"/><rect x="42" y=".5" width="17" height="12" rx="3.6"/><rect x="60" y="4.2" width="1.8" height="4.6" rx=".9"/></svg></div>
+    <div id="touch"></div>
+  </div><div id="rim"></div></div>
+</div></div>
 <script>
-  // Everything on the stage is a function of time, so any frame can be drawn on its own.
+  // Everything on the stage is a function of time, so any moment can be drawn on its own, including the ones between frames.
   const $ = (id) => document.getElementById(id);
   const clamp = (x) => Math.max(0, Math.min(1, x));
-  const out = (x) => 1 - Math.pow(1 - clamp(x), 4);
-  const both = (x) => ((x = clamp(x)) < 0.5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2);
   const at = (t, from, len) => clamp((t - from) / len);
-  let shots = [], said = "";
-  window.plan = (p) => {
-    shots = p;
-    $("app").src = p.app ?? "/";
-  };
-  window.seek = (t) => {
-    // Floor colour. A new one rises from below.
-    const floors = shots.floors ?? [];
-    const i = floors.findLastIndex((f) => t >= f.at);
-    const now = floors[Math.max(i, 0)], before = floors[Math.max(i - 1, 0)];
-    const up = i > 0 ? both(at(t, now.at, 0.55)) : 1;
-    $("floor").style.background = up < 1 ? before.color : now.color;
-    $("rise").style.background = now.color;
-    $("rise").style.transform = `translateY(${(1 - up) * 100}%)`;
-    // Words
-    const w = (shots.words ?? []).findLast((x) => t >= x.at && t < x.until);
-    const key = w ? w.at : "";
-    if (key !== said) {
-      said = key;
-      $("words").replaceChildren(...(w?.rows ?? []).map((r) => { const d = document.createElement("div"); d.className = "row"; const s = document.createElement("span"); s.textContent = r; d.append(s); return d; }));
-      if (w) { $("words").style.color = w.ink ?? "#fff"; $("words").style.fontSize = `${w.size ?? 168}px`; }
+  const out = (x) => 1 - Math.pow(1 - clamp(x), 4);
+  const both = (x) => ((x = clamp(x)) < 0.5 ? 16 * x ** 5 : 1 - Math.pow(-2 * x + 2, 5) / 2);
+  /** Lands softly from a moving start: most of the travel early, a long settle. */
+  const glide = (x) => { x = clamp(x); return x < 0.32 ? 2.2 * x * x / 0.64 : 1 - Math.pow((1 - x) / 0.68, 3.4) * (1 - 2.2 * 0.32 * 0.32 / 0.64); };
+  const EASE = { out, both, glide };
+
+  // The body of the phone, built from slices behind the glass.
+  for (let i = 0; i < 9; i++) {
+    const d = document.createElement("div");
+    d.className = "side";
+    d.style.transform = `translateZ(${-15 + i * 1.7}px)`;
+    d.style.background = i === 0 || i === 8 ? "#5d5d64" : i === 1 || i === 7 ? "#39393e" : "#242428";
+    $("phone").insertBefore(d, $("face"));
+  }
+  $("shadow").style.transform = "translate3d(26px, 54px, -90px)";
+
+  let p = {};
+  window.plan = (x) => { p = x; $("app").src = "/"; };
+
+  const drawn = { A: "", B: "" };
+  function words(floor, el, t, ink) {
+    const w = (p.words ?? []).findLast((x) => t >= x.at && t < x.until);
+    const key = w ? `${w.at}` : "";
+    if (drawn[floor] !== key) {
+      drawn[floor] = key;
+      el.innerHTML = w ? `<div class="words">${w.type ? '<div class="typed"><b></b><i></i></div>' : ""}${(w.rows ?? []).map((r) => `<div class="row"><span>${r}</span></div>`).join("")}${w.sub ? `<div class="row sub"><span>${w.sub}</span></div>` : ""}</div>` : "";
     }
-    if (w) [...$("words").querySelectorAll("span")].forEach((s, n) => {
-      const enter = out(at(t, w.at + n * 0.07, 0.6)), leave = both(at(t, w.until - 0.34 + n * 0.03, 0.3));
-      s.style.transform = `translateY(${(1 - enter) * 112 - leave * 112}%)`;
+    if (!w) return;
+    const box = el.firstChild, leave = (n) => both(at(t, w.until - 0.36 + n * 0.03, 0.32));
+    // Words sit further back than the phone, so they move a little less than it does.
+    const sway = Math.sin(t * 0.55 + 0.6) * 5;
+    box.style.cssText = `left:${w.x}px;top:${w.y}px;color:${ink};font-size:${w.size}px;transform:translate(${sway}px, 0)`;
+    if (w.type) {
+      const n = Math.max(0, Math.min(w.type.length, Math.floor((t - w.from) / w.per) + 1));
+      const gone = at(t, w.until - 0.3, 0.26);
+      box.querySelector("b").textContent = w.type.slice(0, Math.round((t < w.from ? 0 : n) * (1 - gone)));
+      box.querySelector("i").style.opacity = (t > w.from - 0.05 && t < w.from + w.per * w.type.length + 0.3) || (t * 2) % 1 < 0.55 ? 1 : 0;
+    }
+    [...box.querySelectorAll(".row")].forEach((r, n) => {
+      const from = r.classList.contains("sub") ? w.subAt ?? w.at : w.at + n * 0.08;
+      r.firstChild.style.transform = `translateY(${(1 - out(at(t, from, 0.7))) * 114 - leave(n) * 114}%)`;
+      if (r.classList.contains("sub")) r.style.opacity = 0.78;
     });
-    // Camera: keyframes of { at, len, x, y, z }, where x and y are the stage point held at the middle of the picture.
-    const cams = shots.camera ?? [{ at: 0, x: 960, y: 540, z: 1 }];
+  }
+
+  let pose = null;
+  function place(t) {
+    const cams = p.poses;
     let c = { ...cams[0] };
     for (const k of cams.slice(1)) {
-      const e = (k.ease === "out" ? out : both)(at(t, k.at, k.len));
-      if (t >= k.at) c = { x: c.x + (k.x - c.x) * e, y: c.y + (k.y - c.y) * e, z: c.z * Math.pow(k.z / c.z, e) };
+      if (t < k.at) break;
+      const e = EASE[k.ease ?? "glide"](at(t, k.at, k.len));
+      for (const i of ["X", "Y", "fx", "fy", "rx", "ry", "rz"]) if (k[i] != null) c[i] += (k[i] - c[i]) * e;
+      if (k.s) c.s *= Math.pow(k.s / c.s, e);
     }
-    const drift = (shots.drift ?? 0) * t;
-    c.z *= 1 + drift;
-    $("camera").style.transform = `translate(960px, 540px) scale(${c.z}) translate(${-c.x}px, ${-c.y}px)`;
-    // The phone can arrive from below.
-    const enter = shots.enter == null ? 1 : out(at(t, shots.enter, 0.9));
-    $("phone").style.transform = `translateY(${(1 - enter) * 1080}px)`;
-    const bar = (shots.bar ?? []).findLast((b) => t >= b.at);
-    $("bar").style.color = bar?.ink ?? "#fff";
+    // A hand is never perfectly still, and neither is this.
+    c.ry += 1.7 * Math.sin(t * 0.62 + (p.phase ?? 0)); c.rx += 0.9 * Math.sin(t * 0.47 + 1.1 + (p.phase ?? 0)); c.Y += 4 * Math.sin(t * 0.8);
+    c.s *= 1 + 0.004 * t;
+    return c;
+  }
+  const css = (c) => `translate3d(${c.X}px, ${c.Y}px, 0) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale3d(${c.s}, ${c.s}, ${c.s}) translate3d(${-c.fx}px, ${-c.fy}px, 0)`;
+
+  window.seek = (t) => {
+    // Browsers scroll to whatever is being typed in. On this stage only the camera moves.
+    for (const e of [document.scrollingElement, document.body, $("world"), $("face"), $("screen")]) e.scrollTop = e.scrollLeft = 0;
+    // The room takes the colour of what was found, spreading out from it.
+    const i = p.floors.findLastIndex((f) => t >= f.at), now = p.floors[Math.max(i, 0)], was = p.floors[Math.max(i - 1, 0)];
+    const grow = i > 0 ? glide(at(t, now.at, 0.95)) : 1;
+    $("A").style.background = was.color; $("B").style.background = now.color;
+    // Its edge is as soft as the distance it covers while the shutter is open.
+    const r = grow * 2300, trail = Math.max(1.5, (glide(at(t + 1 / 60, now.at, 0.95)) - grow) * 2300);
+    $("B").style.maskImage = grow < 1 ? `radial-gradient(circle at ${now.x ?? 960}px ${now.y ?? 540}px, #000 ${r}px, #0000 ${r + trail}px)` : "none";
+    words("A", $("A"), t, was.ink ?? "#fff"); words("B", $("B"), t, now.ink ?? "#fff");
+    pose = place(t);
+    $("phone").style.transform = css(pose);
   };
-  window.touch = (x, y, on) => { $("touch").style.cssText = `left:${x}px;top:${y}px;opacity:${on};transform:scale(${1.35 - 0.35 * on})`; };
+  /** Where things are, so the camera knows how much they smear in one exposure. */
+  window.probe = (t) => {
+    const c = place(t), m = new DOMMatrix().translateSelf(c.X - 960, c.Y - 540).multiplySelf(new DOMMatrix(css({ ...c, X: 0, Y: 0 }).replace("translate3d(0px, 0px, 0)", "")));
+    return [[0, 0], [438, 0], [0, 960], [438, 960]].flatMap(([x, y]) => { const q = m.transformPoint(new DOMPoint(x, y)); const k = 2300 / (2300 - q.z); return [q.x * k, q.y * k]; });
+  };
+  window.touch = (x, y, on) => { $("touch").style.cssText = `left:${x}px;top:${y}px;opacity:${on};transform:scale(${1.3 - 0.3 * on})`; };
 </script>

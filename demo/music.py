@@ -1,13 +1,21 @@
-"""Writes the sound for the demo: an original track made from scratch, plus a click for every key, tap and swipe the film recorded.
-Usage: python3 demo/music.py <folder> <scene> [scene...]"""
-import json, pathlib, subprocess, sys
+"""Writes the music for the demo, played on sampled instruments, and lays it under the finished scenes.
+
+There is one sound effect in the film: the sound of finding something, two soft notes in tune with the chord underneath. It
+plays when a search lands and at no other time. Typing, taps and swipes are silent, because a sound that repeats every
+half second is what makes people reach for the mute button.
+
+Usage: python3 demo/music.py <folder> <scene> [scene...]      needs numpy, scipy, pedalboard and tinysoundfont
+SOUNDFONT names a General MIDI .sf2 file. The demo used GeneralUser GS, which may be used freely for music."""
+import json, os, pathlib, subprocess, sys
 import numpy as np
+from pedalboard import Chorus, Compressor, Delay, Distortion, HighpassFilter, HighShelfFilter, LowpassFilter, LowShelfFilter, PeakFilter, Pedalboard, Reverb
 from scipy.io import wavfile
-from scipy.signal import butter, fftconvolve, sosfilt
+from scipy.ndimage import maximum_filter1d
+from tinysoundfont import Synth
 
 SR = 48000
 folder = pathlib.Path(sys.argv[1])
-rng = np.random.default_rng(7)
+rng = np.random.default_rng(11)
 
 events, starts, clock = [], {}, 0.0
 for scene in sys.argv[2:]:
@@ -15,172 +23,161 @@ for scene in sys.argv[2:]:
     events += [{**e, "at": e["at"] + clock} for e in json.loads((folder / f"{scene}.json").read_text())]
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", folder / f"{scene}.mp4"], capture_output=True, text=True, check=True)
     clock += round(float(probe.stdout) * 30) / 30
-LENGTH = clock
-N = int(LENGTH * SR)
-BEAT = 0.5
+LENGTH, TAIL = clock, 4
+N = int((LENGTH + TAIL) * SR)
+ASK, SHELF, TIDY, PRIVATE, END = (starts[s] for s in ("ask", "shelf", "tidy", "private", "end"))
+BEAT, BAR = 0.5, 2.0
 
-def bus(): return np.zeros((N + SR * 6, 2))
-def put(b, at, sound, gain=1.0, pan=0.0):
-    i = int(at * SR)
-    if i < 0 or i >= N: return
-    if sound.ndim == 1: sound = np.stack([sound * np.cos((pan + 1) * np.pi / 4), sound * np.sin((pan + 1) * np.pi / 4)], 1) * 1.414
-    n = min(len(sound), len(b) - i)
-    b[i:i + n] += sound[:n] * gain
-def secs(s): return np.arange(int(s * SR)) / SR
-def band(x, lo=None, hi=None, order=2):
-    if lo and hi: return sosfilt(butter(order, [lo, hi], "band", fs=SR, output="sos"), x, axis=0)
-    return sosfilt(butter(order, lo or hi, "high" if lo else "low", fs=SR, output="sos"), x, axis=0)
-def noise(s): return rng.standard_normal(int(s * SR))
-def ramp(x, a=0.004, r=0.02):
-    n, m = int(a * SR), int(r * SR)
-    x[:n] *= np.linspace(0, 1, n); x[-m:] *= np.linspace(1, 0, m)
-    return x
-def note(m): return 440 * 2 ** ((m - 69) / 12)
-def warm(f, s, cutoff, detune=0.0):
-    """A sawtooth with its top rolled off, built from sines so nothing folds back as harshness."""
-    t, out = secs(s), 0
-    for h in range(1, int(min(9000, cutoff * 5) / f) + 1):
-        out = out + np.sin(2 * np.pi * h * f * (1 + detune) * t + h * 0.7) / h * np.exp(-h * f / cutoff)
-    return out
+EPIANO, BELLS, PIANO, VIBES, CELESTE, MARIMBA, NYLON, BASS, PAD, BRUSHES = (0, 4), (12, 4), (0, 0), (0, 11), (0, 8), (0, 12), (0, 24), (0, 33), (0, 89), (128, 40)
+parts = {}
+LEAN = {"epiano": 20, "piano": 8}  # Played firmer and turned down: struck softly, these samples go dull.
+def play(part, at, note, vel, length, loose=0.006):
+    """Nobody plays exactly on the grid or twice at the same strength."""
+    parts.setdefault(part, []).append((max(0, at + rng.normal(0, loose)), note, float(np.clip(vel + rng.normal(0, 2.5), 8, 120)), length))
+def chord(part, at, notes, vel, length, roll=0.013):
+    for i, n in enumerate(notes): play(part, at + i * roll, n, vel - 3 * (i == 0), length)
+def perform(part, preset):
+    synth = Synth(samplerate=SR, gain=-6)
+    synth.program_select(0, synth.sfload(os.environ["SOUNDFONT"]), *preset, preset[0] == 128)
+    todo = sorted([(int(a * SR), 1, n, v) for a, n, v, _ in parts.get(part, [])] + [(int((a + l) * SR), 0, n, 0) for a, n, _, l in parts.get(part, [])])
+    out, now = [], 0
+    for when, on, note, vel in todo + [(N, 2, 0, 0)]:
+        when = min(when, N)
+        if when > now:
+            out.append(np.frombuffer(bytes(synth.generate(when - now)), np.float32).reshape(-1, 2).copy())
+            now = when
+        if on == 1: synth.noteon(0, note, int(min(vel + LEAN.get(part, 0), 118)))
+        elif on == 0: synth.noteoff(0, note)
+    return np.concatenate(out)[:N]
 
-# ---- instruments
-def kick():
-    t = secs(0.32)
-    f = 46 + 95 * np.exp(-t * 38)
-    return ramp(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 10.5) + 0.12 * band(noise(0.32), lo=2500) * np.exp(-t * 240), 0.001)
-def clap():
-    t = secs(0.24)
-    hits = sum(np.where(t > d, np.exp(-np.maximum(t - d, 0) * k), 0) for d, k in ((0, 160), (0.011, 160), (0.023, 26)))
-    return ramp(band(noise(0.24), 900, 5200) * hits, 0.001) * 0.5
-def hat(decay): 
-    t = secs(0.16)
-    return ramp(band(noise(0.16), lo=7800) * np.exp(-t * decay), 0.0008) * 0.35
-def stab(notes, s=0.5, cutoff=1500, fall=7.5):
-    t = secs(s); l = r = 0
-    for m in notes:
-        l = l + warm(note(m), s, cutoff, -0.0021); r = r + warm(note(m), s, cutoff, 0.0021)
-    return np.stack([ramp(l * np.exp(-t * fall)), ramp(r * np.exp(-t * fall))], 1) / len(notes)
-def pad(notes, s, cutoff=700):
-    t = secs(s); swell = np.minimum(1, t / 0.7) * np.minimum(1, (s - t) / 0.7)
-    l = r = 0
-    for i, m in enumerate(notes):
-        wob = 1 + 0.12 * np.sin(2 * np.pi * (0.21 + i * 0.05) * t + i)
-        l = l + warm(note(m), s, cutoff, -0.0032) * wob; r = r + warm(note(m), s, cutoff, 0.0032) * wob
-    return np.stack([l * swell, r * swell], 1) / len(notes)
-def bell(m, s=0.9):
-    t, f = secs(s), note(m)
-    return ramp(np.sin(2 * np.pi * f * t + 1.3 * np.exp(-t * 14) * np.sin(2 * np.pi * f * 2 * t)) * np.exp(-t * 6.5), 0.002)
-def bass(m, s):
-    t, f = secs(s), note(m)
-    return ramp((np.sin(2 * np.pi * f * t) + 0.35 * warm(f, s, 260)) * np.minimum(1, np.exp(-(t - s * 0.6) * 9)), 0.006, 0.03)
-def swish(s, lo, hi, peak=0.5):
-    """Air moving past: noise whose tone climbs or falls."""
-    x, t = noise(s), np.linspace(0, 1, int(s * SR)); out = np.zeros_like(x); parts = 10
-    for i in range(parts):
-        c = lo * (hi / lo) ** (i / (parts - 1))
-        w = np.maximum(0, 1 - np.abs(t * (parts - 1) - i))
-        out += band(x, c * 0.75, c * 1.33) * w
-    return out * np.where(t < peak, (t / peak) ** 2.2, ((1 - t) / (1 - peak)) ** 1.6)
+# F major, one chord to a bar. Close voicings around middle C, so the piano sounds like one warm hand.
+F, DM, BB, C = dict(low=41, hand=[57, 60, 64, 67]), dict(low=38, hand=[57, 60, 64, 65]), dict(low=46 - 12, hand=[57, 60, 62, 65]), dict(low=36, hand=[58, 62, 65, 67])
+ROUND = [F, DM, BB, C]
 
-CHORDS = [([57, 64, 67, 71, 72], 33), ([53, 60, 64, 69, 67], 29), ([48, 55, 59, 64, 67], 36), ([55, 62, 64, 71, 67], 31)]
-drums, tops, synth, low, wet, taps = bus(), bus(), bus(), bus(), bus(), bus()
-duck = np.ones(N + SR * 6)
-def thump(at, gain=1.0):
-    put(drums, at, kick(), 0.74 * gain)
-    i, d = int(at * SR), secs(0.30)
-    if i < N: duck[i:i + len(d)] = np.minimum(duck[i:i + len(d)], 0.34 + 0.66 * (d / 0.30) ** 1.5)
+# ---- 0 to 6 s. One hand on the keys, getting quicker as the wall does, then letting go.
+line = [53, 60, 64, 67, 72, 67, 64, 60]
+at, i = 0.0, 0
+while at < 3.75:
+    k = at / 3.75
+    play("epiano", at, line[i % 8] + (12 if i % 8 == 4 and k > 0.6 else 0), 34 + 26 * k, 1.1)
+    play("piano", at, line[i % 8] + 12, 24 + 22 * k, 0.9)
+    at += 0.5 if at < 1.5 else 0.25 if at < 3 else 0.125
+    i += 1
+play("bass", 0, 41, 46, 1.9); play("bass", 2, 38, 50, 1.8)
+for n in (53, 60, 64): play("pad", 0.0, n, 40, 3.6)
 
-go, end = starts["ask"], starts["end"]
-quiet = starts["private"]
+# ---- 6 s, it lifts out of the wall. 8 s, the name.
+chord("epiano", 6, BB["hand"], 50, 1.9, 0.02); play("bass", 6, BB["low"], 56, 1.7); chord("pad", 5.9, [58, 62, 65], 44, 2.0, 0)
+chord("epiano", 8, F["hand"] + [72], 60, 2.0, 0.018); chord("piano", 8, [29, 41], 50, 2.4, 0.004); play("bass", 8, 41, 62, 1.5); chord("pad", 7.95, [53, 60, 64, 69], 50, 2.2, 0)
+for a, n in ((9.25, 60), (9.5, 64), (9.75, 67)): play("epiano", a, n, 44, 0.5)
 
-# Opening: something gathering behind a wall going past, then nothing but typing, then the answer.
-put(synth, 0, pad([45, 52, 57, 64], 4.7, 620), 0.5)
-for i in range(32):
-    at = i * 0.125
-    m = [69, 72, 76, 79, 81, 79, 76, 72][i % 8]
-    put(synth, at, bell(m, 0.4), 0.035 + 0.11 * (i / 32) ** 1.6, 0.5 * (-1) ** i)
-    if i >= 8: put(tops, at, hat(70), 0.12 + 0.5 * ((i - 8) / 24) ** 1.5, 0.25)
-for i in range(4): thump(2 + i * 0.5, 0.55 + i * 0.1)
-put(wet, 1.6, swish(2.55, 350, 5200, 0.93), 0.30)
-put(wet, 4.02, swish(0.85, 3600, 240, 0.05), 0.34)
-put(synth, 4.8, pad([45, 57], 1.4, 300), 0.35)
+# ---- The searches, the shelf and the tidying: an easy groove that gains a player at each change of scene.
+at, bar = ASK, 0
+while at < PRIVATE - 0.01:
+    c = ROUND[bar % 4]
+    lively = at >= ASK + 4 - 0.01
+    calm = ASK + 10.9 < at + 1 < ASK + 12.9  # The screenshot opens. Let it.
+    last = at + BAR > PRIVATE - 0.01
+    chord("epiano", at, c["hand"], 54, 0.95)
+    chord("epiano", at + 1.5 * BEAT, c["hand"][1:], 42, 0.4)
+    if not last: chord("epiano", at + 2.75 * BEAT, c["hand"][1:], 46, 0.5)
+    play("bass", at, c["low"], 70, 0.9); play("bass", at + 2.5 * BEAT, c["low"] + 7, 54, 0.3)
+    if not last: play("bass", at + 3 * BEAT, c["low"] + 12, 60, 0.42)
+    if bar >= 1 and not calm:
+        play("kick", at, 0, 100, 0); play("kick", at + 2.5 * BEAT, 0, 74, 0)
+    if lively and not calm:
+        if not last: play("brush", at + 2 * BEAT, 38, 50, 0.4)
+        for e in range(8): play("shaker", at + e * 0.25, 0, (44, 26, 36, 24)[e % 4], 0)
+    if at >= ASK + 8 - 0.01 and not calm:
+        for b, n, v in ((0.5, 2, 44), (1.0, 3, 48), (2.0, 1, 40), (3.5, 3, 42)): play("nylon", at + b * BEAT, c["hand"][n] + 12, v, 0.5)
+    if at >= SHELF - 0.01:
+        for e, k in enumerate((0, 2, 3, 2, 1, 3, 2, 3)): play("marimba", at + e * 0.25, c["hand"][k] + 12, (50, 34, 42, 34)[e % 4], 0.3)
+        chord("pad", at, c["hand"][:3], 34, 2.0, 0)
+    if at >= TIDY - 0.01:
+        for b, n in ((0, 3), (1.5, 2), (3, 1)): play("piano", at + b * BEAT, c["hand"][n] + 12, 50, 0.9)
+    at += BAR; bar += 1
 
-def land(at, chord, gain=1.0):
-    notes, root = CHORDS[chord]
-    thump(at, gain)
-    put(synth, at, stab(notes, 2.4, 2300, 1.9), 0.62 * gain); put(wet, at, stab(notes, 1.6, 2600, 3), 0.34 * gain)
-    t = secs(1.5); put(low, at, ramp(np.sin(2 * np.pi * (38 + 26 * np.exp(-t * 7)) * t) * np.exp(-t * 3.1)), 0.30 * gain)
-land(6, 1)
-put(wet, 6.6, swish(0.36, 1500, 4200, 0.6), 0.16)
-land(8, 0)
-for i, m in enumerate([76, 79, 83, 84]): put(synth, 8.5 + i * 0.25, bell(m, 1.2), 0.12, -0.4 + i * 0.27)
-put(wet, 9.2, swish(0.85, 500, 5200, 0.94), 0.24)
+# ---- What is private. Everyone else stops.
+for i, c in enumerate((DM, BB, C)):
+    a = PRIVATE + i * BAR
+    chord("epiano", a, c["hand"], 48, 1.95, 0.03); play("bass", a, c["low"], 52, 1.7)
+    chord("pad", a, c["hand"][:3], 46, 2.1, 0)
+    play("piano", a + 1, c["hand"][3] + 12, 36, 1.0); play("piano", a + 1.5, c["hand"][2] + 12, 34, 0.6)
 
-# The groove, from the first search until things turn private.
-at = go
-while at < quiet - 0.01:
-    bar = int(round((at - go) / 2))
-    notes, root = CHORDS[bar % 4]
-    last = at + 2 >= quiet - 0.01
-    for b in range(4):
-        if not (last and b == 3): thump(at + b * BEAT)
-        if b % 2: put(drums, at + b * BEAT, clap(), 0.5); put(wet, at + b * BEAT, clap(), 0.12)
-        put(tops, at + b * BEAT + 0.25, hat(26), 0.40, 0.18)
-        for q in (0.125, 0.375): put(tops, at + b * BEAT + q, hat(95), 0.17, -0.3)
-    for b, s in ((0, 0.34), (0.75, 0.2), (1.5, 0.34), (2.5, 0.2), (3.0, 0.22), (3.5, 0.2)):
-        put(low, at + b * BEAT, bass(root + (12 if b in (0.75, 3.5) else 0), s), 0.27)
-    bright = 1250 + 260 * min(bar, 6)
-    for b, g in ((0, 0.9), (1.5, 0.75), (2.75, 0.6)):
-        put(synth, at + b * BEAT, stab(notes[1:], 0.55, bright), 0.74 * g); put(wet, at + b * BEAT, stab(notes[1:], 0.4, bright), 0.13 * g)
-    if at >= starts["shelf"] - 0.01:
-        top = sorted(n + 12 for n in notes[1:])
-        for i, k in enumerate((0, 2, 1, 3, 2, 0, 3, 1)):
-            put(synth, at + i * 0.25, bell(top[k], 0.6), 0.16, 0.55 * np.sin(i * 1.7)); put(synth, at + i * 0.25 + 0.375, bell(top[k], 0.5), 0.055, -0.55 * np.sin(i * 1.7))
-    at += 2
+# ---- Home.
+chord("epiano", END, F["hand"] + [72], 58, 3.4, 0.022); chord("piano", END, [29, 41, 53], 50, 4.5, 0.004); play("bass", END, 41, 60, 2.6)
+chord("pad", END, [53, 60, 64, 69], 48, 4.2, 0)
+for i, n in enumerate((60, 64, 67, 72, 76)): play("epiano", END + 3 + i * 0.25, n, 42 - i * 2, 2.4)
 
-# Private: the drums leave the room.
-for i in range(3):
-    notes, root = CHORDS[(1, 3, 0)[i]]
-    put(synth, quiet + i * 2, pad(notes, 2.5, 620), 0.62); put(wet, quiet + i * 2, pad(notes, 2.4, 800), 0.14)
-    put(low, quiet + i * 2, bass(root + 12, 1.7), 0.13)
-    for j, k in enumerate((1, 3, 2)): put(synth, quiet + i * 2 + 0.5 + j * 0.5, bell(notes[k] + 12, 1.3), 0.14, (-0.4, 0.4, 0)[j])
-land(quiet, 1, 0.8)
-put(wet, end - 0.85, swish(0.85, 500, 5200, 0.94), 0.22)
-land(end, 2)
-put(synth, end + 0.1, pad([48, 55, 59, 64, 67], LENGTH - end, 720), 0.45)
-for i, m in enumerate([79, 83, 84, 88, 91]): put(synth, end + 2.5 + i * 0.25, bell(m, 1.8), 0.10, -0.5 + i * 0.25)
+# ---- The one effect.
+found = [e["at"] for e in events if e["kind"] == "found"]
+for at, (a, b) in zip(found, ((77, 82), (81, 86), (79, 84), (84, 89))):
+    for part, v in (("vibes", 62), ("celeste", 30)): play(part, at, a, v, 0.5, 0); play(part, at + 0.115, b, v + 8, 1.6, 0)
+for part, v in (("vibes", 52), ("celeste", 24)): play(part, END + 0.5, 84, v, 0.6, 0); play(part, END + 0.615, 89, v + 6, 2.4, 0)
 
-# What the fingers did.
-def key():
-    t = secs(0.05); f = rng.uniform(1700, 2300)
-    return ramp((0.5 * band(noise(0.05), 1500, 6500) * np.exp(-t * 190) + 0.55 * np.sin(2 * np.pi * f * t) * np.exp(-t * 150) + 0.5 * np.sin(2 * np.pi * 240 * t) * np.exp(-t * 90)), 0.0006, 0.01)
-def tap():
-    t = secs(0.11); f = 330 + 420 * np.exp(-t * 60)
-    return ramp(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 42) + 0.15 * band(noise(0.11), lo=3000) * np.exp(-t * 260), 0.001, 0.01)
-for e in events:
-    if e["kind"] == "key": put(taps, e["at"], key(), rng.uniform(0.34, 0.46) * (1.35 if e["at"] < go or e["at"] > end else 1), rng.uniform(-0.15, 0.15))
-    elif e["kind"] == "tap": put(taps, e["at"], tap(), 0.62, 0.3); put(wet, e["at"], tap(), 0.08, 0.3)
-    elif e["kind"] == "drag": put(taps, e["at"] - 0.03, swish(0.42, 900, 2800, 0.4), 0.17, 0.3)
-# Air under each change of colour.
-for at in (go + 5, go + 8, starts["shelf"], starts["tidy"], starts["private"]): put(wet, at - 0.12, swish(0.62, 420, 2100, 0.45), 0.15)
+# ---- Two drums made here, because the soft versions are easier to make than to find.
+def thump(v):
+    t = np.arange(int(0.34 * SR)) / SR
+    f = 47 + 38 * np.exp(-t * 30)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(1, t / 0.005) * np.exp(-t * 11) * (v / 100) ** 1.4
+def shake(v):
+    t = np.arange(int(0.11 * SR)) / SR
+    return rng.standard_normal(len(t)) * np.minimum(1, t / 0.018) * np.exp(-np.maximum(t - 0.018, 0) * 46) * (v / 100) ** 1.3
+def strike(part, sound):
+    out = np.zeros((N + SR, 2), np.float32)
+    for at, _, v, _ in parts.get(part, []):
+        s = sound(v); i = int(at * SR); out[i:i + len(s)] += s[:, None]
+    return out[:N]
 
-# ---- mix
-s = secs(1.7)
-room = np.stack([band(noise(1.7), 260, 6800) * np.exp(-s * 4.6), band(noise(1.7), 260, 6800) * np.exp(-s * 4.6)], 1)
-room[:int(0.012 * SR)] = 0
-room /= np.sqrt((room ** 2).sum(0))
-sent = wet + synth * 0.14
-hall = np.stack([fftconvolve(sent[:, c], room[:, c])[:len(sent)] for c in (0, 1)], 1)
-d = duck[:, None]
-mix = drums + tops * 0.8 + band(synth, lo=165) * d + low * (0.25 + 0.75 * d) + wet * 0.5 * d + hall * 0.85 * (0.4 + 0.6 * d) + taps
-mix = mix[:N]
-mix = np.tanh(band(mix, lo=28) * 1.15 / np.percentile(np.abs(mix), 99.7) * 0.72)
-fade = int(1.1 * SR); mix[-fade:] *= (np.linspace(1, 0, fade) ** 1.5)[:, None]
-mix *= 0.89 / np.abs(mix).max()
-out = folder / "music.wav"
-wavfile.write(out, SR, (mix * 32767).astype(np.int16))
-heard = subprocess.run(["ffmpeg", "-hide_banner", "-i", out, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
-loud = float(heard.rsplit("I:", 1)[1].split("LUFS")[0])
-mix *= min(10 ** ((-14 - loud) / 20), 0.89 / np.abs(mix).max())  # The level video sites play at.
-wavfile.write(out, SR, (mix * 32767).astype(np.int16))
-print(f"{LENGTH:.2f} s, {len(events)} sounds")
+def fx(x, *chain): return Pedalboard(list(chain))(x.T.astype(np.float32), SR).T
+def pan(x, p): return x * np.array([np.cos((p + 1) * np.pi / 4), np.sin((p + 1) * np.pi / 4)]) * 1.414
+db = lambda g: 10 ** (g / 20)
+def level(x, target):
+    """Sets a part by how loud it is while it plays, not by its peaks."""
+    e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(4800) / 4800, "same")[::480])
+    busy = e[e > e.max() * 0.08]
+    return x * db(target) / max(np.sqrt((busy ** 2).mean()), 1e-9)
+
+keys = level(perform("epiano", EPIANO), -20) + level(fx(perform("epiano", BELLS), HighpassFilter(700)), -31)
+# A little of it through a warm amplifier, for the upper harmonics that these samples lack and small speakers live on.
+glow = level(fx(keys, HighpassFilter(500), Distortion(14), HighpassFilter(2200), HighpassFilter(2200), LowpassFilter(6500)), -39)
+stems = {
+    "epiano": glow + level(fx(keys, HighpassFilter(150), PeakFilter(320, -2.5, 0.8), HighShelfFilter(1900, 5), LowpassFilter(9000), Chorus(0.55, 0.14, 7, 0, 0.28), Compressor(-20, 1.6, 20, 180)), -23),
+    "piano": level(fx(perform("piano", PIANO), HighpassFilter(60), PeakFilter(300, -2, 0.8), LowpassFilter(8000)), -27),
+    "bass": level(fx(perform("bass", BASS), HighpassFilter(38), LowpassFilter(1500), PeakFilter(190, -2, 0.9), Compressor(-22, 2.5, 18, 140)), -26),
+    "pad": level(fx(perform("pad", PAD), HighpassFilter(230), LowpassFilter(3200)), -35),
+    "nylon": pan(level(fx(perform("nylon", NYLON), HighpassFilter(220), LowpassFilter(5200), Delay(0.375, 0.22, 0.16)), -31), -0.38),
+    "marimba": pan(level(fx(perform("marimba", MARIMBA), HighpassFilter(260), LowpassFilter(2200), LowpassFilter(3000), Delay(0.375, 0.25, 0.18)), -32), 0.36),
+    "brush": level(fx(perform("brush", BRUSHES), HighpassFilter(180), LowpassFilter(6000)), -35),
+    "kick": level(strike("kick", thump), -27),
+    "shaker": pan(level(fx(strike("shaker", shake), HighpassFilter(3600), LowpassFilter(7800)), -44), 0.3),
+}
+effect = level(fx(perform("vibes", VIBES), HighpassFilter(300), LowpassFilter(7500)), -24.5) + level(fx(perform("celeste", CELESTE), HighpassFilter(500), LowpassFilter(8000)), -32)
+
+SEND = {"epiano": 0.34, "piano": 0.42, "pad": 0.4, "nylon": 0.38, "marimba": 0.36, "brush": 0.4, "shaker": 0.12}
+room = fx(sum(stems[k] * g for k, g in SEND.items()) + effect * 0.75, HighpassFilter(260), Reverb(0.58, 0.55, 1.0, 0.0, 1.0), LowpassFilter(6500))
+# The music leans back a little each time the effect speaks.
+dip = np.ones(N)
+for at in found:
+    i, n = int((at - 0.06) * SR), int(0.95 * SR)
+    dip[i:i + n] = np.minimum(dip[i:i + n], 1 - 0.30 * np.sin(np.pi * np.linspace(0, 1, n) ** 0.6))
+mix = sum(stems.values()) * dip[:, None] + effect + room * db(-10.5)
+mix = fx(mix, HighpassFilter(30), LowShelfFilter(110, -1.5), HighShelfFilter(2800, 3), Compressor(-18, 1.35, 30, 220))
+mix = mix[:int(LENGTH * SR)]
+fade = int(1.6 * SR); mix[-fade:] *= (np.cos(np.linspace(0, np.pi, fade)) * 0.5 + 0.5)[:, None]
+
+def loudness(x):
+    wavfile.write(folder / "check.wav", SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    heard = subprocess.run(["ffmpeg", "-hide_banner", "-i", folder / "check.wav", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(heard.rsplit("I:", 1)[1].split("LUFS")[0])
+mix = mix * 0.5 / np.abs(mix).max()
+mix = mix * db(-16 - loudness(mix))
+# Quiet enough that hardly anything needs holding back. What does is eased down ahead of time, not clipped.
+over = np.maximum(np.abs(mix).max(1) / db(-1.5), 1)
+hold = maximum_filter1d(over, int(0.012 * SR))
+mix = mix / np.convolve(np.pad(hold, 480, "edge"), np.hanning(961) / np.hanning(961).sum(), "valid")[:, None]
+(folder / "check.wav").unlink()
+wavfile.write(folder / "music.wav", SR, (np.clip(mix, -1, 1) * 32767).astype(np.int16))
+if os.environ.get("STEMS"):
+    for k, x in {**stems, "effect": effect, "room": room}.items(): wavfile.write(folder / f"stem-{k}.wav", SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+print(f"{LENGTH:.2f} s, {len(found)} finds, {sum(map(len, parts.values()))} notes")

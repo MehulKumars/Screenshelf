@@ -4,7 +4,7 @@ Find any screenshot by describing it. For Android and iOS.
 
 [![Searching "shoes" finds the sneakers in a wall of screenshots](docs/images/demo.webp)](docs/demo.mp4)
 
-**[Watch the full demo](docs/demo.mp4)** (47 seconds, with sound). It is filmed from the app's own interface, with made-up
+**[Watch the full demo](docs/demo.mp4)** (48 seconds, with sound). It is filmed from the app's own interface, with made-up
 screenshots.
 
 ![The wall, spotlight search, the viewer, the shelf and tidy up](docs/images/preview.png)

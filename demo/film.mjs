@@ -1,5 +1,6 @@
 // Films the real interface one frame at a time, by holding the page's clock and moving it on 1/30 s for each picture.
 // Usage: npx expo export --platform web, then node demo/film.mjs <scene> [--look 1.5,3]   (see demo/make.sh)
+import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -84,7 +85,7 @@ const tools = {
     if (t === "up") {
       const end = document.elementFromPoint(x, y);
       if (end === target || target.contains(end)) for (const m of ["mousedown", "mouseup", "click"]) target.dispatchEvent(new MouseEvent(m, { ...o, detail: 1 }));
-      if (/INPUT|TEXTAREA/.test(target.tagName)) { window.focus(); target.focus(); }
+      if (/INPUT|TEXTAREA/.test(target.tagName)) { window.focus(); target.focus({ preventScroll: true }); }
       window.__held = null;
     }
   }, [type, p.x, p.y]),
@@ -132,41 +133,59 @@ const began = await app?.evaluate(() => performance.now());
 const length = Math.round(scene.length * FPS);
 const script = scene.script?.(tools) ?? [];
 let next = 0;
+let steps = 0;
 async function step(frame) {
+  steps++;
   now = frame / FPS;
   for (; next < script.length && script[next][0] <= now + 1e-6; next++) await script[next][1]();
   await page.clock.runFor(frame % 3 === 2 ? 34 : 33);
   await settle(scene.page ? 0 : 6);
   await page.evaluate(([t, f]) => { window.seek(t); window.touch?.(f.x, f.y, f.on); }, [now, finger]);
 }
-const shoot = () => page.screenshot({ type: "jpeg", quality: 92 });
+const shoot = () => page.screenshot({ type: "jpeg", quality: 93 });
+const uint = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+/** How long the shutter stays open: half of each frame, as on a film camera. */
+const SHUTTER = 0.5 / FPS;
+/** One picture when nothing much moves, more the further things travel while the shutter is open. */
+async function exposures() {
+  const far = await page.evaluate(([a, b]) => { const p = window.probe(a), q = window.probe(b); return Math.max(...p.map((v, i) => Math.abs(v - q[i]))); }, [now, now + SHUTTER]);
+  return far < 2 ? 1 : Math.min(15, Math.max(3, Math.ceil(far / 3)));
+}
 
 if (flag === "--look") {
   const wanted = moments.split(",").map(Number);
   for (let f = 0; f < length && wanted.length; f++) {
     await step(f);
-    if (now >= wanted[0]) writeFileSync(path.join(out, `look-${name}-${wanted.shift()}.jpg`), await shoot());
+    if (now >= wanted[0] - 1e-6) writeFileSync(path.join(out, `look-${name}-${wanted.shift()}.jpg`), await shoot());
   }
 } else {
-  const file = path.join(out, `${name}.mp4`);
-  const part = path.join(out, `${name}.part.mp4`);
-  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-vf", "scale=1920:1080:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-r", String(FPS), "-video_track_timescale", "30000", part], { stdio: ["pipe", "inherit", "inherit"] });
+  const file = path.join(out, `${name}.mp4`), part = path.join(out, `${name}.part.mp4`);
+  const video = spawn("python3", [path.join(here, "blend.py"), part, String(FPS)], { stdio: ["pipe", "inherit", "inherit"] });
+  const send = async (b) => { if (!video.stdin.write(b)) await new Promise((r) => video.stdin.once("drain", r)); };
   const start = Date.now();
+  let taken = 0;
   for (let f = 0; f < length; f++) {
     await step(f);
-    const jpg = await shoot();
-    if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once("drain", r));
+    const n = await exposures();
+    await send(uint(n));
+    for (let k = 0; k < n; k++) {
+      if (k) await page.evaluate((t) => window.seek(t), now + (SHUTTER * k) / n);
+      const jpg = await shoot();
+      await send(uint(jpg.length));
+      await send(jpg);
+    }
+    taken += n;
   }
-  ff.stdin.end();
-  const code = await new Promise((r) => ff.on("close", r));
-  if (code !== 0) throw new Error(`ffmpeg stopped with ${code}`);
+  video.stdin.end();
+  const code = await new Promise((r) => video.on("close", r));
+  if (code !== 0) throw new Error(`the video writer stopped with ${code}`);
   renameSync(part, file);
   writeFileSync(path.join(out, `${name}.json`), JSON.stringify(events));
-  console.log(`${name}: ${length} frames, ${((Date.now() - start) / length).toFixed(0)} ms each`);
+  console.log(`${name}: ${length} frames from ${taken} pictures, ${((Date.now() - start) / 1000).toFixed(0)} s`);
 }
 if (app) {
   const ran = (await app.evaluate(() => performance.now())) - began;
-  if (Math.abs(ran - length * (1000 / FPS)) > 60) throw new Error(`the app's clock ran ${ran.toFixed(0)} ms during ${length} frames, so its motion is the wrong speed`);
+  if (Math.abs(ran - steps * (1000 / FPS)) > 60) throw new Error(`the app's clock ran ${ran.toFixed(0)} ms during ${steps} frames, so its motion is the wrong speed`);
 }
 await browser.close();
 server.close();
