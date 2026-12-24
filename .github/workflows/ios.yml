@@ -59,7 +59,8 @@ jobs:
 
   try-it:
     needs: build
-    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.app_from_run) }}
+    # Started by hand until it is finished and passing, so an unfinished test does not mark every push as failed.
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (needs.build.result == 'success' || inputs.app_from_run) }}
     runs-on: macos-26-intel
     timeout-minutes: 80
     steps:

@@ -26,6 +26,18 @@ say "adding photos"
 
 python3 "$here/as_screenshots.py" "$here/../fixtures/images" "$work/photos"
 xcrun simctl addmedia "$phone" "$work"/photos/*.png
+# A simulator does not reliably file added pictures as screenshots, and there is no command for it. A real iPhone does it as it
+# takes them. So where needed, this sets the mark in the simulator's own photo library, which is what the app asks for.
+library=~/Library/Developer/CoreSimulator/Devices/$phone/data/Media/PhotoData/Photos.sqlite
+kinds() { sqlite3 -cmd '.timeout 20000' "$library" "select ZUNIFORMTYPEIDENTIFIER, 'kind', ZKINDSUBTYPE, count(*) from ZASSET group by 1, 3"; }
+kinds
+if [ "$(sqlite3 -cmd '.timeout 20000' "$library" 'select count(*) from ZASSET where ZKINDSUBTYPE = 10')" -lt 30 ]; then
+  say "marking them as screenshots"
+  sqlite3 -cmd '.timeout 20000' "$library" "update ZASSET set ZKINDSUBTYPE = 10 where ZUNIFORMTYPEIDENTIFIER = 'public.png'" || true
+  pkill photolibraryd || true
+  sleep 5
+  kinds
+fi
 say "installing"
 xcrun simctl install "$phone" "$app"
 

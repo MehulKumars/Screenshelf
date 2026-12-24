@@ -52,3 +52,6 @@ export async function deleteOriginals(assetIds: string[]): Promise<string[]> {
   const left = new Set((await screenshotReader.list({ everything: true })).map((i) => i.id));
   return assetIds.filter((id) => !left.has(id));
 }
+
+/** What this phone calls a place pictures are kept in. */
+export const FOLDER = Platform.OS === "ios" ? "album" : "folder";

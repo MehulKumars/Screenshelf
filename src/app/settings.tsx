@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { screenshotReader } from "screenshot-reader";
-import { photoAccess, pickMorePhotos } from "@/platform/photos";
+import { FOLDER, photoAccess, pickMorePhotos } from "@/platform/photos";
 import { useActions } from "@/state/actions";
 import { useIndexState, useLoaded, usePrefs, useServices } from "@/state/hooks";
 import type { PrefValues } from "@/state/prefs";
@@ -53,7 +53,7 @@ export default function Settings() {
           <Line title="Photo access" note={access === "limited" ? "Only the photos you picked. New screenshots will not appear on their own." : access === "none" ? "Off. Turn it on to see your screenshots." : "All photos"}>
             {access === "limited" ? <TextButton label="Pick more" onPress={() => void pickMorePhotos().then(() => indexer.sync()).catch(() => {})} /> : <TextButton label="Change" onPress={() => void Linking.openSettings()} />}
           </Line>
-          <Line title="Other folders" note="Include pictures from folders that are not called Screenshots." onPress={() => setSheet("folders")} />
+          <Line title={`Other ${FOLDER}s`} note={`Include pictures from ${FOLDER}s that are not called Screenshots.`} onPress={() => setSheet("folders")} />
           {Platform.OS === "ios" ? (
             <Toggle title="Read screenshots stored in iCloud" note="iOS downloads them from your own iCloud Photos first." value={prefs.allowCloud} onChange={(v) => set({ allowCloud: v })} />
           ) : (
@@ -111,9 +111,9 @@ function Folders({ open, onClose }: { open: boolean; onClose: () => void }) {
     void indexer.sync();
   };
   return (
-    <Sheet open={open} title="Other folders" onClose={onClose}>
-      <T soft>Every picture in a folder you tick is read and added to your library.</T>
-      {data?.all.length === 0 ? <T>No other folders found.</T> : null}
+    <Sheet open={open} title={`Other ${FOLDER}s`} onClose={onClose}>
+      <T soft>{`Every picture in ${FOLDER === "album" ? "an album" : "a folder"} you tick is read and added to your library.`}</T>
+      {data?.all.length === 0 ? <T>{`No other ${FOLDER}s found.`}</T> : null}
       {data?.all.map((f) => {
         const on = data.chosen.includes(f.id);
         return (

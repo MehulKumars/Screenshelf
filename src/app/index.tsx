@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Linking, type TextInputInstance, View } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
-import { photoAccess } from "@/platform/photos";
+import { FOLDER, photoAccess } from "@/platform/photos";
 import { useActions } from "@/state/actions";
 import { useIndexState, useLoaded, useServices, useShots } from "@/state/hooks";
 import { useVoice } from "@/state/use-voice";
@@ -68,7 +68,7 @@ export default function Home() {
                 <Button label="Open Settings" onPress={() => void Linking.openSettings()} style={{ marginTop: 12 }} />
               </Empty>
             ) : (
-              <Empty title="Nothing here yet" body="Take a screenshot and it will show up. If yours are kept in another folder, add that folder in Settings." />
+              <Empty title="Nothing here yet" body={`Take a screenshot and it will show up. If yours are kept in another ${FOLDER}, add that ${FOLDER} in Settings.`} />
             )
           }
         />

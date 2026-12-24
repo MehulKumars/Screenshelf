@@ -31,8 +31,8 @@ export function Dock({ page, onPage, text, onText, searching, onSearching, liste
   const left = useAnimatedStyle(() => ({ width: LEFT * (1 - open.get()), marginRight: 9 * (1 - open.get()), opacity: 1 - Math.min(open.get() * 1.8, 1) }));
 
   return (
-    <Animated.View pointerEvents="box-none" style={[s.place, { bottom: insets.bottom + 12 }, place]}>
-      <Animated.View style={[{ overflow: "hidden", borderRadius: HEIGHT / 2 }, left]} pointerEvents={searching ? "none" : "auto"}>
+    <Animated.View aria-hidden={hidden} pointerEvents="box-none" style={[s.place, { bottom: insets.bottom + 12 }, place]}>
+      <Animated.View aria-hidden={searching} style={[{ overflow: "hidden", borderRadius: HEIGHT / 2 }, left]} pointerEvents={searching ? "none" : "auto"}>
         <Glass style={[s.pill, { width: LEFT }]}>
           <Pages page={page} onPage={onPage} />
         </Glass>
@@ -113,7 +113,7 @@ export function SelectionDock({ selection, actions }: { selection: Selection; ac
   const ids = [...selection.ids];
   const then = (job: Promise<boolean>) => void job.then((done) => done && selection.clear());
   return (
-    <Animated.View pointerEvents={selection.active ? "auto" : "none"} style={[s.place, { bottom: insets.bottom + 12 }, place]}>
+    <Animated.View aria-hidden={!selection.active} pointerEvents={selection.active ? "auto" : "none"} style={[s.place, { bottom: insets.bottom + 12 }, place]}>
       <Glass style={[s.pill, { flex: 1, paddingHorizontal: 7 }]}>
         <IconButton icon="close" label="Stop selecting" onPress={selection.clear} />
         <T v="strong" style={{ flex: 1 }}>{ids.length} selected</T>
