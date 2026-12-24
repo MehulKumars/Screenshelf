@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, use, useSyncExternalStore } from "react";
 import type { HostInstance } from "react-native";
 import type { Shot } from "@/db/library";
 
@@ -29,6 +29,22 @@ export function useViewer(): Viewer {
   if (!v) throw new Error("useViewer needs ViewerContext");
   return v;
 }
+
+let showing = false;
+const watchers = new Set<() => void>();
+export function setViewerShowing(on: boolean): void {
+  showing = on;
+  for (const w of watchers) w();
+}
+/** Whether a picture is open, for things drawn above it that should match its dark surroundings. */
+export const useViewerShowing = () =>
+  useSyncExternalStore(
+    (w) => {
+      watchers.add(w);
+      return () => watchers.delete(w);
+    },
+    () => showing,
+  );
 
 /** Tiles currently on screen, so a closing picture can fly back to its own. */
 export const tiles = new Map<number, HostInstance>();

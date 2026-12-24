@@ -15,7 +15,7 @@ import { shade } from "@/core/tint";
 import type { Shot } from "@/db/library";
 import { useActions } from "@/state/actions";
 import { useIndexState, useLoaded, useServices } from "@/state/hooks";
-import { measure, type OpenViewer, type Rect, tiles, type Viewer, ViewerContext } from "@/state/viewer";
+import { measure, type OpenViewer, type Rect, setViewerShowing, tiles, type Viewer, ViewerContext } from "@/state/viewer";
 import { IconButton, T, Tap } from "./basics";
 import { dayOf } from "./dates";
 import { Details } from "./details";
@@ -32,10 +32,15 @@ export function ViewerHost({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<{ what: OpenViewer; turn: number }>();
   // One object for the life of the app: every tile holds on to it.
   const [viewer] = useState<Viewer>(() => ({ open: (what) => setShown((old) => ({ what, turn: (old?.turn ?? 0) + 1 })) }));
+  const open = !!shown;
+  useEffect(() => {
+    setViewerShowing(open);
+    return () => setViewerShowing(false);
+  }, [open]);
   return (
     <ViewerContext value={viewer}>
       {/* A screen reader should not wander into what the picture covers. */}
-      <View style={{ flex: 1 }} aria-hidden={!!shown}>{children}</View>
+      <View style={{ flex: 1 }} aria-hidden={open}>{children}</View>
       {shown ? (
         <ThemeContext value={themes.dark}>
           <StatusBar style="light" />

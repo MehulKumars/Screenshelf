@@ -8,12 +8,13 @@ import { deleteOriginals } from "@/platform/photos";
 import { shareOriginal } from "@/platform/share";
 import { ActionsContext, type ShotActions } from "@/state/actions";
 import { useServices } from "@/state/hooks";
+import { useViewerShowing } from "@/state/viewer";
 import { Button, T, Tap } from "./basics";
 import { plural } from "./dates";
 import { Field } from "./details";
 import { Sheet } from "./sheet";
 import { ShotImage } from "./shot-image";
-import { useTheme } from "./theme";
+import { ThemeContext, themes, useTheme } from "./theme";
 
 type Ask =
   | { kind: "collect"; ids: number[]; done: (ok: boolean) => void }
@@ -22,6 +23,8 @@ type Ask =
 /** Carries out actions on screenshots and shows what they need: a choice, an explanation, or a short confirmation. */
 export function ActionsHost({ children }: { children: ReactNode }) {
   const { library, indexer, vault } = useServices();
+  const theme = useTheme();
+  const overPicture = useViewerShowing();
   const [message, setMessage] = useState<string>();
   const [ask, setAsk] = useState<Ask>();
   const [busy, setBusy] = useState(false);
@@ -94,13 +97,15 @@ export function ActionsHost({ children }: { children: ReactNode }) {
   return (
     <ActionsContext value={actions}>
       {children}
-      <CollectSheet ask={ask?.kind === "collect" ? ask : undefined} onClose={close} say={say} />
-      <Sheet open={ask?.kind === "vault"} title="Lock this away?" onClose={() => close(false)}>
-        <T>An encrypted copy is kept in the vault and the original is deleted from your gallery. Your phone will ask you to confirm.</T>
-        <T soft>Vault screenshots exist only on this phone. Removing the app deletes them, so move them out first if you change phones. Copies already in a cloud backup or your gallery’s recently deleted folder are not affected.</T>
-        <Button label="Move to vault" icon="vault" busy={busy} onPress={() => void confirmVault()} />
-      </Sheet>
-      {message ? <Message text={message} /> : null}
+      <ThemeContext value={overPicture ? themes.dark : theme}>
+        <CollectSheet ask={ask?.kind === "collect" ? ask : undefined} onClose={close} say={say} />
+        <Sheet open={ask?.kind === "vault"} title="Lock this away?" onClose={() => close(false)}>
+          <T>An encrypted copy is kept in the vault and the original is deleted from your gallery. Your phone will ask you to confirm.</T>
+          <T soft>Vault screenshots exist only on this phone. Removing the app deletes them, so move them out first if you change phones. Copies already in a cloud backup or your gallery’s recently deleted folder are not affected.</T>
+          <Button label="Move to vault" icon="vault" busy={busy} onPress={() => void confirmVault()} />
+        </Sheet>
+        {message ? <Message text={message} /> : null}
+      </ThemeContext>
     </ActionsContext>
   );
 }

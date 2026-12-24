@@ -212,6 +212,11 @@ await step("opens a screenshot and finds the address on it", async () => {
   await waitFor("Copy text");
   await sleep(900);
   picture("viewer");
+  // Dark clock on a dark picture would be unreadable.
+  await sleep(1500);
+  const bars = /mSystemBarsAppearance|appearance=|APPEARANCE_\w+|LIGHT_STATUS_BARS/;
+  console.log(sh("dumpsys window").split("\n").filter((l) => bars.test(l)).slice(0, 12).map((l) => `      ${l.trim().slice(0, 220)}`).join("\n"));
+  picture("viewer-later");
   await tap(/\. Details$/);
   await waitFor("help@yamunapower");
   await sleep(500);
