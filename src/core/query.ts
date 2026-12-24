@@ -39,7 +39,9 @@ const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", 
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10, couple: 2, few: 3 };
 
 const day = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
-const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const NAMES = new RegExp(`\\b(?:${[...MONTHS, ...DAYS].join("|")})\\b`, "g");
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const sentence = (s: string) => capital(s.replace(NAMES, capital));
 
 /** Finds a time expression, returning the filter and the text with that expression removed. */
 export function extractDate(input: string, now: Date): { date: DateFilter | null; rest: string } {

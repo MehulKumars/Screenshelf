@@ -119,7 +119,7 @@ function keywords(lines: OcrLine[], limit: number): string[] {
       const rarity = rank === null ? (s.proper && (s.n > 1 || s.size > biggest * 0.6) ? 1 : 0) : Math.log2(1 + rank) / 15;
       return { w, score: rarity * (1 + Math.log2(s.n)) * (0.5 + s.size / biggest) };
     })
-    .filter((k) => k.score > 0.62)
+    .filter((k) => k.score > 0.72)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((k) => k.w);
@@ -149,7 +149,7 @@ export function understand({ raw, width, height, filename }: UnderstandInput): U
   if (entities.some((e) => e.kind === "link")) tags.add("link");
   if (entities.some((e) => e.kind === "phone")) tags.add("phone number");
   // Keywords of a sensitive screenshot could be the secret itself.
-  if (sensitive !== "recovery" && sensitive !== "password") for (const k of keywords(lines, 5)) tags.add(k);
+  if (sensitive !== "recovery" && sensitive !== "password") for (const k of keywords(lines, 4)) tags.add(k);
 
   const labelTitle = labels[0] ? labels[0].name.charAt(0).toUpperCase() + labels[0].name.slice(1).replace(/_/g, " ") : null;
   const fallback = labelTitle ?? (app ? `${app} screenshot` : id === "other" ? "Screenshot" : category(id).name);

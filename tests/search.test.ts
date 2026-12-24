@@ -90,7 +90,7 @@ describe("dates in searches", () => {
     ["in 2025", "Wed Jan 01 2025", "Thu Jan 01 2026", "2025"],
     ["on monday", "Mon Dec 21 2026", "Tue Dec 22 2026", "Monday"],
     ["last 3 days", "Mon Dec 21 2026", "now", "Last 3 days"],
-    ["since june", "Mon Jun 01 2026", "now", "Since june"],
+    ["since june", "Mon Jun 01 2026", "now", "Since June"],
   ])("%s", (q, from, to, label) => expect(range(q)).toEqual([from, to, label]));
 
   it("leaves ordinary words alone", () => {

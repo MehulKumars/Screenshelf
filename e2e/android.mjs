@@ -218,6 +218,23 @@ await step("remembers everything after being closed", async () => {
   return `cold start ${t} ms`;
 });
 
+await step("app lock asks for the PIN, but not the moment it is turned on", async () => {
+  await tap("Settings");
+  await tap(/^App lock$/);
+  await sleep(1500);
+  sh(`input text ${PIN}`);
+  sh("input keyevent 66");
+  await sleep(1500);
+  await waitFor("Hide in app switcher");
+  sh(`am force-stop ${APP}`);
+  sh(`am start -W -n ${APP}/.MainActivity`);
+  await sleep(4000);
+  if (screen().some((n) => /\d+ screenshots/.test(n.words))) throw new Error("the library was visible before unlocking");
+  sh(`input text ${PIN}`);
+  sh("input keyevent 66");
+  await waitFor(/\d+ screenshots/, 30);
+});
+
 await step("no crashes in the system log", async () => {
   const log = sh("logcat -d");
   writeFileSync(path.join(out, "logcat.txt"), log);

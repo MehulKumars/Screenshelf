@@ -17,11 +17,15 @@ const GRACE_MS = 30_000;
 
 /** Locked at first, and again after the app has been in the background for a while. */
 export function useLock(enabled: boolean, graceMs = GRACE_MS) {
-  const [unlocked, setUnlocked] = useState(false);
+  // Turning the lock on part way through does not throw the person out of what they are doing.
+  const [unlocked, setUnlocked] = useState(!enabled);
   const leftAt = useRef<number | null>(null);
+  const asking = useRef(false);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
+      // Android reports the unlock prompt itself as leaving the app. Counting that would lock again straight away.
+      if (asking.current) return;
       if (state === "background") leftAt.current ??= Date.now();
       if (state === "active") {
         // A clock moved backwards counts as time passed.
@@ -34,9 +38,16 @@ export function useLock(enabled: boolean, graceMs = GRACE_MS) {
   }, [graceMs]);
 
   const unlock = useCallback(async (prompt: string) => {
-    const r = await authenticate(prompt);
-    if (r === "ok") setUnlocked(true);
-    return r;
+    asking.current = true;
+    try {
+      const r = await authenticate(prompt);
+      if (r === "ok") setUnlocked(true);
+      return r;
+    } finally {
+      leftAt.current = null;
+      // The "active" event for the prompt closing can arrive a moment after the answer.
+      setTimeout(() => (asking.current = false), 800);
+    }
   }, []);
   return { locked: enabled && !unlocked, unlock, relock: useCallback(() => setUnlocked(false), []) };
 }

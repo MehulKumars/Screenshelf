@@ -45,17 +45,24 @@ export function Button({ label, onPress, icon, kind = "primary", busy, disabled,
 export function Chip({ label, onPress, icon, selected, onRemove, dot }: { label: string; onPress?: () => void; icon?: IconName; selected?: boolean; onRemove?: () => void; dot?: string }) {
   const c = useTheme();
   const fg = selected ? c.onPrimary : c.ink;
-  return (
-    <Tap onPress={onPress} disabled={!onPress && !onRemove} accessibilityState={{ selected }} style={[s.chip, { backgroundColor: selected ? c.primary : c.surface, borderColor: selected ? c.primary : c.line, opacity: 1 }]}>
+  const inside = (
+    <>
       {dot ? <View style={[s.dot, { backgroundColor: dot }]} /> : null}
       {icon ? <Icon name={icon} size={16} color={selected ? fg : c.soft} /> : null}
       <T v="label" color={fg} numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
+    </>
+  );
+  const main = [s.chipMain, onRemove ? { paddingRight: 4 } : null];
+  // The remove button sits beside the label, not inside it, so screen readers can reach both.
+  return (
+    <View style={[s.chip, { backgroundColor: selected ? c.primary : c.surface, borderColor: selected ? c.primary : c.line }]}>
+      {onPress ? <Tap onPress={onPress} accessibilityState={{ selected }} style={main}>{inside}</Tap> : <View style={main}>{inside}</View>}
       {onRemove ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${label}`} hitSlop={10} onPress={onRemove}>
+        <Tap accessibilityLabel={`Remove ${label}`} hitSlop={{ top: 6, bottom: 6, right: 8 }} onPress={onRemove} style={s.chipRemove}>
           <Icon name="close" size={14} color={selected ? fg : c.soft} />
-        </Pressable>
+        </Tap>
       ) : null}
-    </Tap>
+    </View>
   );
 }
 
@@ -73,7 +80,9 @@ export function Empty({ title, body, children }: { title: string; body: string; 
 const s = StyleSheet.create({
   icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   button: { minHeight: 50, borderRadius: 14, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9 },
-  chip: { minHeight: 38, maxWidth: 260, borderRadius: 19, borderWidth: 1, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 7 },
+  chip: { maxWidth: 260, borderRadius: 19, borderWidth: 1, flexDirection: "row", alignItems: "stretch" },
+  chipMain: { minHeight: 38, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 },
+  chipRemove: { paddingLeft: 6, paddingRight: 13, justifyContent: "center" },
   dot: { width: 9, height: 9, borderRadius: 3 },
   empty: { paddingHorizontal: 34, paddingVertical: 48, gap: 10, alignItems: "center" },
 });
