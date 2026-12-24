@@ -47,13 +47,25 @@ jobs:
         working-directory: ios
         run: pod install
       - name: Build for the simulator
-        working-directory: ios
         run: |
-          set -o pipefail
-          xcodebuild -workspace Screenshelf.xcworkspace -scheme Screenshelf -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
-            | tee build.log | grep -E "error:|warning: .*screenshot-reader|BUILD|\*\*" || (grep -n "error" build.log | head -50; exit 1)
+          # Expo looks through every package for its modules and gives up after five seconds, which these shared Macs can miss.
+          scan=node_modules/expo-modules-autolinking/build/platforms/apple/moduleScanner.js
+          sed -i '' 's/timeout: 5000/timeout: 180000/' "$scan"
+          grep -q 'timeout: 180000' "$scan" || echo "::warning::Expo's module scan has changed, so its time limit was not raised"
+          cd ios
+          build() {
+            xcodebuild -workspace Screenshelf.xcworkspace -scheme Screenshelf -configuration Release \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1
+          }
+          reasons() { grep -E "error: |warning: .*(screenshot-reader|Scanning)|failed:|BUILD" build.log | cut -c1-500 | sort -u | head -40; }
+          # What was built is kept, so a second go is short, and a real mistake in the code fails it again.
+          if ! build; then
+            reasons
+            echo "::warning::The build failed once, trying again"
+            build || { reasons; exit 1; }
+          fi
+          reasons
       - name: Package
         run: |
           cd ios/build/Build/Products/Release-iphonesimulator
