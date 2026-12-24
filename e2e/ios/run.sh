@@ -16,23 +16,38 @@ phones = [d for d in by[new] if "iPhone" in d["name"]]
 pick = next((d for d in phones if re.fullmatch(r"iPhone \d+", d["name"])), phones[0])
 print(pick["name"], new.split(".")[-1], file=sys.stderr)
 print(pick["udid"])')
+say() { echo "[$(date +%T)] $*"; }
+say "starting the phone"
 xcrun simctl boot "$phone"
 xcrun simctl bootstatus "$phone" -b | tail -1
+# The test tool waits for the screen to stop moving before it does anything.
+xcrun simctl spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+say "adding photos"
 
 python3 "$here/as_screenshots.py" "$here/../fixtures/images" "$work/photos"
 xcrun simctl addmedia "$phone" "$work"/photos/*.png
+say "installing"
 xcrun simctl install "$phone" "$app"
 xcrun simctl privacy "$phone" grant photos "$id"
 
 ruby "$here/make_project.rb" "$work"
 status=0
+say "testing"
+touch "$TEST_RUNNER_SHOTS/results.txt"
+tail -F "$TEST_RUNNER_SHOTS/results.txt" 2>/dev/null &
+watching=$!
+(sleep 1500 && echo "stopping: this has taken 25 minutes" && pkill xcodebuild) &
+limit=$!
 xcodebuild test -project "$work/Try.xcodeproj" -scheme Try -destination "id=$phone" -derivedDataPath "$work/build" > "$work/log.txt" 2>&1 || status=$?
+kill $watching $limit 2>/dev/null || true
+say "finished with $status"
 
 echo "---- results ----"
 cat "$TEST_RUNNER_SHOTS/results.txt" || true
 if [ $status -ne 0 ]; then
   echo "---- test log ----"
-  grep -E "error:|Failed|crash|Restarting|failed" "$work/log.txt" | head -30 || tail -40 "$work/log.txt"
+  grep -E "error:|Failed|crash|Restarting|failed|idle" "$work/log.txt" | head -30 || true
+  tail -40 "$work/log.txt" | cut -c1-300
   echo "---- app log ----"
   xcrun simctl spawn "$phone" log show --last 20m --style compact --predicate 'process == "Screenshelf" AND (messageType == error OR messageType == fault OR subsystem CONTAINS "react" OR subsystem CONTAINS "expo")' 2>/dev/null | cut -c1-300 | head -80 || true
   for f in $(ls -t ~/Library/Logs/DiagnosticReports/Screenshelf*.ips 2>/dev/null | head -1); do
