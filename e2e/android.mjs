@@ -232,8 +232,10 @@ await step("opens a screenshot and finds the address on it", async () => {
   await waitFor("help@yamunapower");
   await sleep(500);
   picture("details");
-  sh("input keyevent 4");
-  await sleep(600);
+  // Pulling down on the text itself closes the details, not only the small grip above them.
+  sh("input swipe 500 1300 500 2000 180");
+  await sleep(900);
+  if (screen().some((n) => fits(n, "help@yamunapower"))) throw new Error("pulling the details down did not close them");
   sh("input keyevent 4");
   await sleep(900);
 });

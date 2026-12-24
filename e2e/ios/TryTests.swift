@@ -128,8 +128,9 @@ final class TryTests: XCTestCase {
     }
 
     step("closes back to the library") {
-      app.swipeDown(velocity: .fast) // The details first, which leaves the picture open.
+      app.swipeDown(velocity: .fast) // Pulling the details down closes them and leaves the picture open.
       sleep(3)
+      if find("CONTAINS", "help@yamunapower").exists { throw Failed(description: "pulling the details down did not close them") }
       try wait("Close", exactly: true).tap()
       sleep(2)
       let leave = find("==", "Close search")
