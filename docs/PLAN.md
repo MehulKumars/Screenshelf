@@ -40,7 +40,7 @@ dark. See [design](DESIGN.md).
 
 **4. Security.** Encrypted index, app lock, hidden app-switcher preview, vault, no internet permission on Android.
 
-**5. Builds.** Checks on every push, installable APK, iOS simulator build, smoke test on an Android emulator.
+**5. Builds.** Checks on every push, installable APK, iOS simulator build, and the finished app used end to end on an Android emulator and an iPhone simulator.
 
 ## Later, not in this version
 

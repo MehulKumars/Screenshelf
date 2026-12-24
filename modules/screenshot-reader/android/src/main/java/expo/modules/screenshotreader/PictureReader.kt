@@ -37,12 +37,17 @@ internal class PictureReader : Closeable {
 
     val times = Times()
     val lines = ArrayList<Map<String, Any?>>()
+    val prices = ArrayList<Map<String, Any?>>()
     var reduced: Bitmap? = null
     forEachTile(resolver, uri, width, height) { tile, top, scale ->
       times.mark("open")
       // A normal screenshot is already in memory whole, so there is no need to decode the file a second time.
       if (height <= width * TALL) reduced = half(tile)
-      for (l in readLines(tile, hindi, times)) {
+      val reading = readLines(tile, hindi, times)
+      for ((word, box) in reading.prices) {
+        prices += mapOf("t" to word, "x" to box.exactCenterX() / scale / width, "y" to (box.exactCenterY() / scale + top) / height)
+      }
+      for (l in reading.lines) {
         lines += mapOf(
           "t" to l.text,
           "x" to l.box.left / scale / width,
@@ -61,7 +66,7 @@ internal class PictureReader : Closeable {
     try {
       val found = if (labels) label(small) else emptyList()
       times.mark("labels")
-      return mapOf("lines" to lines, "labels" to found, "hash" to hash(small), "grid" to colours(small))
+      return mapOf("lines" to lines, "prices" to prices, "labels" to found, "hash" to hash(small), "grid" to colours(small))
     } finally {
       small.recycle()
       times.mark("rest")
@@ -80,10 +85,6 @@ internal class PictureReader : Closeable {
       val now = SystemClock.elapsedRealtime()
       out.append(' ').append(what).append('=').append(now - last)
       last = now
-    }
-
-    fun note(what: () -> String) {
-      if (on) out.append(' ').append(what())
     }
 
     fun report(name: String) {
@@ -138,20 +139,21 @@ internal class PictureReader : Closeable {
     }
   }
 
-  private fun readLines(bitmap: Bitmap, hindi: Boolean, times: Times): List<Line> {
+  private class Reading(val lines: List<Line>, val prices: List<Pair<String, Rect>> = emptyList())
+
+  private fun readLines(bitmap: Bitmap, hindi: Boolean, times: Times): Reading {
     val latin = recognise(latinReader.value, bitmap)
     times.mark("latin")
-    if (!hindi) return latin
-    // The Latin reader turns Hindi into nonsense, so where the Hindi reader found Hindi, trust that instead.
+    if (!hindi) return Reading(latin)
+    // The Latin reader turns Hindi into nonsense, so where the Hindi reader found Hindi, trust that instead. It cannot
+    // replace the Latin reader, though: tried on English screens, it swaps digits for lookalikes from other scripts.
     val both = recognise(hindiReader.value, bitmap)
     times.mark("hindi")
-    times.note {
-      val a = latin.flatMap { it.text.split(' ') }
-      val b = both.flatMap { it.text.split(' ') }.toSet()
-      "agree=${a.count { it in b }}/${a.size}"
-    }
     val devanagari = both.filter { l -> l.text.any { it in '\u0900'..'\u097F' } }
-    return latin.filterNot { l -> devanagari.any { covers(it.box, l.box) } } + devanagari
+    // It does know the rupee sign, which the Latin reader takes for a 7 or a T. JavaScript puts the two together.
+    val prices = both.flatMap { l -> l.text.split(' ').zip(l.words) }
+      .filter { (word, _) -> word.length > 1 && word[0].code > 127 && !word[0].isDigit() && word[1].isDigit() }
+    return Reading(latin.filterNot { l -> devanagari.any { covers(it.box, l.box) } } + devanagari, prices)
   }
 
   private fun covers(a: Rect, b: Rect): Boolean {

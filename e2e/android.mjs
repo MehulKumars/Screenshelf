@@ -19,11 +19,11 @@ const picture = (name) => writeFileSync(path.join(out, `${String(++shot).padStar
 
 const unescape = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 
-/** Everything on screen that has words, with where to tap it. */
+/** Everything on screen that has words, with where to tap it. Compressed means without what TalkBack cannot reach either. */
 function screen() {
   let xml = "";
   try {
-    sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1");
+    sh("uiautomator dump --compressed /sdcard/ui.xml >/dev/null 2>&1");
     xml = sh("cat /sdcard/ui.xml");
   } catch {
     return [];
@@ -212,10 +212,13 @@ await step("opens a screenshot and finds the address on it", async () => {
   await waitFor("Copy text");
   await sleep(900);
   picture("viewer");
-  // Dark clock on a dark picture would be unreadable.
-  await sleep(1500);
-  const bars = /mSystemBarsAppearance|appearance=|APPEARANCE_\w+|LIGHT_STATUS_BARS/;
-  console.log(sh("dumpsys window").split("\n").filter((l) => bars.test(l)).slice(0, 12).map((l) => `      ${l.trim().slice(0, 220)}`).join("\n"));
+  const bars = () => new RegExp(`Window #\\d+ Window\\{\\S+ u0 ${APP}/[^]*?apr=([^\\n]*)`).exec(sh("dumpsys window windows"))?.[1] ?? "none";
+  const clock = [];
+  for (let i = 0; i < 5; i++) {
+    clock.push(bars());
+    await sleep(500);
+  }
+  console.log(`      status bar: ${clock.join(" | ")}`);
   picture("viewer-later");
   await tap(/\. Details$/);
   await waitFor("help@yamunapower");

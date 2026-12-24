@@ -1,7 +1,7 @@
 import { appFromFilename } from "./apps";
 import { category, categoryForApp, EVIDENCE_BY_PHRASE, LONGEST_EVIDENCE } from "./categories";
 import { extractEntities, findSensitive } from "./entities";
-import { cleanLines } from "./lines";
+import { cleanLines, restoreRupees } from "./lines";
 import { wordRank } from "./related";
 import { tintOf } from "./tint";
 import { INTERFACE_WORDS, normalize, STOPWORDS, tokenize } from "./text";
@@ -154,7 +154,7 @@ export interface UnderstandInput {
 
 /** Works out the title, category, tags and everything else from what the native reader found. */
 export function understand({ raw, width, height, filename }: UnderstandInput): Understanding {
-  const lines = cleanLines(raw.lines, width, height);
+  const lines = cleanLines(restoreRupees(raw.lines, raw.prices), width, height);
   const text = lines.map((l) => l.t).join("\n");
   const tokens = tokenize(text);
   const app = appFromFilename(filename);

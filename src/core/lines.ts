@@ -1,5 +1,5 @@
 import { foldOcr, normalize } from "./text";
-import type { OcrLine } from "./types";
+import type { OcrLine, RawAnalysis } from "./types";
 
 const CLOCK = /^[^\p{L}]{0,3}\d{1,2}[:.]\d{2}(\s?[ap]m)?\b/iu;
 const STATUS = /^(\d{1,3}\s?%|[45]g\+?|lte|volte|vowifi|vo|wi-?fi|\d{1,3}(\.\d+)?\s?[km]b\/s|sos|no service|airtel|jio|vi|bsnl)$/i;
@@ -53,4 +53,37 @@ export function cleanLines(raw: OcrLine[], width: number, height: number): OcrLi
     else rows.push([line]);
   }
   return rows.flatMap((r) => r.sort((a, b) => a.x - b.x));
+}
+
+/** The digits in a word from the Hindi reader. It mixes in lookalikes from other scripts, and each of those could be any digit. */
+const digitsLike = (t: string) => t.replace(/[^\d\u0966-\u096f\u09e6-\u09ef]/g, "").replace(/[^\d]/g, "\\d");
+
+/**
+ * Puts rupee signs back. Android's Latin reader does not know the sign and reads ₹815 as "7815", "T815" or plain "815",
+ * which is a wrong price, not just an untidy one. Its Hindi reader does see the sign, so where both looked at the same
+ * spot and agree on the digits after it, the sign goes back. The digits themselves always come from the Latin reader.
+ */
+export function restoreRupees(lines: OcrLine[], prices: RawAnalysis["prices"]): OcrLine[] {
+  if (!prices?.length) return lines;
+  return lines.map((l) => {
+    const here = prices.filter((p) => p.y > l.y && p.y < l.y + l.h);
+    const at = l.wx;
+    if (!at || !here.length || !/\d/.test(l.t)) return l;
+    const words = l.t.split(" ");
+    let changed = false;
+    for (const p of here) {
+      const i = words.findIndex((_, n) => p.x > at[n * 2]! && p.x < at[n * 2]! + at[n * 2 + 1]!);
+      const word = words[i];
+      const amount = digitsLike(p.t);
+      if (!word || !amount || word.startsWith("₹")) continue;
+      const digits = word.replace(/\D/g, "");
+      const rest = word.replace(/^\D+/, "");
+      // Only ₹ itself is believed on its own. If the Hindi reader saw some other sign, the Latin one must have stumbled too.
+      if ((p.t.startsWith("₹") || rest !== word) && new RegExp(`^${amount}$`).test(digits)) words[i] = `₹${rest}`;
+      else if (new RegExp(`^[27]${amount}$`).test(digits)) words[i] = `₹${rest.slice(1)}`;
+      else continue;
+      changed = true;
+    }
+    return changed ? { ...l, t: words.join(" ") } : l;
+  });
 }

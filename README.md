@@ -42,6 +42,6 @@ It uses its own native code, so it does not run in Expo Go.
 | `src/platform` | Everything that talks to the phone |
 | `src/app`, `src/ui`, `src/state` | Screens, components and app state |
 | `modules/screenshot-reader` | Kotlin and Swift: finds screenshots, reads their text |
-| `e2e` | Made-up screenshots, and a test that drives the real app on an emulator |
+| `e2e` | Made-up screenshots, and tests that use the finished app on an Android emulator and an iPhone simulator |
 
 More: [plan](docs/PLAN.md), [research](docs/RESEARCH.md), [design](docs/DESIGN.md), [security](docs/SECURITY.md), [before launch](docs/LAUNCH.md)

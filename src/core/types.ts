@@ -19,6 +19,8 @@ export interface ImageLabel {
 /** What the native reader returns for one screenshot. */
 export interface RawAnalysis {
   lines: OcrLine[];
+  /** Words the second reader saw start with a sign rather than a digit, and the middle of each. Android with Hindi on. */
+  prices?: { t: string; x: number; y: number }[];
   labels: ImageLabel[];
   /** 64-bit difference hash as 16 hex characters. */
   hash: string;

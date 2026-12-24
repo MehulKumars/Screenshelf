@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appFromFilename, dateFromFilename } from "@/core/apps";
 import { extractEntities, findSensitive, luhn, verhoeff } from "@/core/entities";
-import { cleanLines } from "@/core/lines";
+import { cleanLines, restoreRupees } from "@/core/lines";
 import { groupSame, hashDistance, lookalikes } from "@/core/similar";
 import { tokenize } from "@/core/text";
 import { chooseTitle } from "@/core/understand";
@@ -114,6 +114,23 @@ describe("recogniser clean-up", () => {
     expect(cleanLines([line("9:41", 0.05, 0.015, 0.1), line("7:55", 0.05, 0.5, 0.1)], 1080, 2400).map((l) => l.t)).toEqual(["7:55"]);
   });
   it("keeps Hindi words whole", () => expect(tokenize("पानी की समस्या")).toEqual(["पानी", "की", "समस्या"]));
+});
+
+describe("rupee signs", () => {
+  // What the two readers really returned for a food order, a product and a payment.
+  const one = (latin: string, hindi: string) => restoreRupees([{ t: latin, x: 0.7, y: 0.5, w: 0.2, h: 0.02, c: 0.9, wx: [0.7, 0.2] }], [{ t: hindi, x: 0.8, y: 0.51 }])[0]!.t;
+  it.each([["7815", "₹815", "₹815"], ["T320", "₹320", "₹320"], ["7240", "\u09b9240", "₹240"], ["165", "₹165", "₹165"], ["{4,299", "₹4,299", "₹4,299"], ["790", "₹9\u09e6", "₹90"], ["38,000", "₹3\u09ea,\u09e6\u09e6\u09e6", "₹38,000"]])("%s with %s is %s", (latin, hindi, right) => expect(one(latin, hindi)).toBe(right));
+  it("leaves numbers alone when the readers disagree", () => {
+    expect(one("6,999", "\u0938999")).toBe("6,999");
+    expect(one("2026", "\u09b926")).toBe("2026");
+    expect(one("999", "\u0938999")).toBe("999");
+    expect(one("₹4,299", "₹4,299")).toBe("₹4,299");
+  });
+  it("changes only the word that was looked at", () => {
+    const line = { t: "Total 7815 paid", x: 0.1, y: 0.5, w: 0.8, h: 0.02, c: 0.9, wx: [0.1, 0.2, 0.4, 0.2, 0.7, 0.2] };
+    expect(restoreRupees([line], [{ t: "₹815", x: 0.5, y: 0.51 }])[0]!.t).toBe("Total ₹815 paid");
+    expect(restoreRupees([line], [{ t: "₹815", x: 0.5, y: 0.9 }])[0]).toBe(line);
+  });
 });
 
 describe("duplicates", () => {
