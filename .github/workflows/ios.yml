@@ -3,9 +3,8 @@ name: iOS
 run-name: ${{ inputs.practice && format('Practice on {0}', github.ref_name) || '' }}
 
 on:
-  push:
-    branches: [main]
-    paths: ["modules/**", "src/**", "e2e/ios/**", "app.config.ts", "package-lock.json", "plugins/**", ".github/workflows/ios.yml"]
+  schedule:
+    - cron: "7 21 * * *" # Every night, when something changed that day
   workflow_dispatch:
     inputs:
       app_from_run:
@@ -24,8 +23,12 @@ concurrency:
   cancel-in-progress: false # These take a long time to get a machine
 
 jobs:
+  changed:
+    uses: ./.github/workflows/changed.yml
+
   build:
-    if: ${{ !inputs.app_from_run }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' && !inputs.app_from_run }}
     runs-on: macos-26-intel # Apple silicon runners are often unavailable. Expo 58 needs Xcode 26.4 or later
     timeout-minutes: 120
     continue-on-error: ${{ inputs.practice || false }}
@@ -78,8 +81,7 @@ jobs:
 
   try-it:
     needs: build
-    # Started by hand until it is finished and passing, so an unfinished test does not mark every push as failed.
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (needs.build.result == 'success' || inputs.app_from_run) }}
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.app_from_run) }}
     runs-on: macos-26-intel
     timeout-minutes: 80
     continue-on-error: ${{ inputs.practice || false }}
