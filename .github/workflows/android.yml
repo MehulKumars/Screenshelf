@@ -76,6 +76,7 @@ jobs:
           script: node e2e/android.mjs android/app/build/outputs/apk/release/app-release.apk || (echo "::warning::The phone test failed once, trying again from a clean start" && node e2e/android.mjs android/app/build/outputs/apk/release/app-release.apk)
       - name: Show the screens in the log
         if: always()
+        continue-on-error: true # Only a picture for reading. A failed download here is not a failed test.
         run: |
           pip install --quiet --break-system-packages pillow
           python3 e2e/contact_sheet.py e2e/output
