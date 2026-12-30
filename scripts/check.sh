@@ -9,6 +9,10 @@ if [[ -z "${CI:-}" && "$(bash scripts/changed.sh)" == skip ]]; then
   exit 0
 fi
 
+# Mistakes in the workflows and shell scripts, found in seconds. Each tool is used if it is installed.
+if command -v shellcheck >/dev/null; then shellcheck --severity=warning scripts/*.sh .githooks/pre-push e2e/ios/run.sh demo/make.sh; fi
+if command -v actionlint >/dev/null; then actionlint; fi
+
 # Install again only when the lockfile has changed since the last time.
 [[ node_modules/.package-lock.json -nt package-lock.json ]] || npm ci
 npm run check
