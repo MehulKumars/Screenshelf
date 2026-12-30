@@ -34,11 +34,13 @@ jobs:
     timeout-minutes: 60
     continue-on-error: ${{ inputs.practice || false }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/android-build
         with:
           architecture: arm64-v8a
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshelf-android-phone
           path: android/app/build/outputs/apk/release/app-release.apk
@@ -52,7 +54,9 @@ jobs:
     timeout-minutes: 75
     continue-on-error: ${{ inputs.practice || false }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/android-build
         with:
           architecture: x86_64
@@ -62,7 +66,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Use the app on an emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -80,7 +84,7 @@ jobs:
         run: |
           pip install --quiet --break-system-packages pillow
           python3 e2e/contact_sheet.py e2e/output
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: screenshelf-android-test

@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -35,8 +34,10 @@ jobs:
     timeout-minutes: 120
     continue-on-error: ${{ inputs.practice || false }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -75,7 +76,7 @@ jobs:
         run: |
           cd ios/build/Build/Products/Release-iphonesimulator
           zip -qr "$GITHUB_WORKSPACE/screenshelf-ios-simulator.zip" Screenshelf.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshelf-ios-simulator
           path: screenshelf-ios-simulator.zip
@@ -83,13 +84,18 @@ jobs:
 
   try-it:
     needs: build
+    permissions:
+      contents: read
+      actions: read # To fetch the app an earlier run built
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.app_from_run) }}
     runs-on: macos-26-intel
     timeout-minutes: 80
     continue-on-error: ${{ inputs.practice || false }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: screenshelf-ios-simulator
           run-id: ${{ inputs.app_from_run || github.run_id }}

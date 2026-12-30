@@ -19,9 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2 # A pull request is checked out as a merge, and its first parent is main
+          persist-credentials: false
       # A pull request that only changes documentation has nothing to test. The job still passes, in seconds.
       - id: look
         env:
@@ -32,7 +33,7 @@ jobs:
           echo "Tests: $tests"
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
       - if: steps.look.outputs.tests != 'skip'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
