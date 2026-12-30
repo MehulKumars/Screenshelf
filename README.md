@@ -42,10 +42,11 @@ It uses its own native code, so it does not run in Expo Go.
 Nothing goes to `main` until it has passed:
 
 1. `bash scripts/check.sh` passes. It runs before every push once you have done `git config core.hooksPath .githooks`,
-   and GitHub runs the same command on every pull request.
+   and GitHub runs the same command on every pull request that changes more than
+   documentation.
 2. For changes a phone would notice, the Android and iOS workflows are started on the branch by hand. Those are practice
    runs: read the result in the log, because a failure does not mark them as failed.
-3. The pull request is merged. Both phone tests also run every night when something changed.
+3. The pull request is merged. Each phone test also runs at night when something that could change its app did.
 
 | Folder | What is in it |
 | --- | --- |
