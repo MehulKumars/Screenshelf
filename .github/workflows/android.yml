@@ -22,6 +22,8 @@ concurrency:
 jobs:
   changed:
     uses: ./.github/workflows/changed.yml
+    with:
+      phone: android
 
   # The one to install. Signed with the public debug key: fine for trying it out, not for a store.
   phone:

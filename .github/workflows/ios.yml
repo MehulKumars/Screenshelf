@@ -25,6 +25,8 @@ concurrency:
 jobs:
   changed:
     uses: ./.github/workflows/changed.yml
+    with:
+      phone: ios
 
   build:
     needs: changed

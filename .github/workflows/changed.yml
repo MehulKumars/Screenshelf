@@ -3,6 +3,11 @@ name: Changed
 
 on:
   workflow_call:
+    inputs:
+      phone:
+        description: android or ios
+        required: true
+        type: string
     outputs:
       run:
         value: ${{ jobs.look.outputs.run }}
@@ -23,12 +28,13 @@ jobs:
       - id: look
         env:
           EVENT: ${{ github.event_name }}
+          PHONE: ${{ inputs.phone }}
         run: |
           run=true
           if [ "$EVENT" = schedule ]; then
             # main as it was a day ago, along main's own line: a branch merged today counts however old its commits are.
             before=$(git rev-list -1 --first-parent --before="25 hours ago" HEAD)
-            if [ -n "$before" ] && [ "$(bash scripts/changed.sh "$before" phone)" = skip ]; then run=false; fi
+            if [ -n "$before" ] && [ "$(bash scripts/changed.sh "$before" "$PHONE")" = skip ]; then run=false; fi
           fi
-          echo "Test the app: $run"
+          echo "Test the $PHONE app: $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
