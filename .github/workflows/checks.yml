@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  # main is locked until a job with this name passes, so do not rename it.
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -22,5 +23,4 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run check
+      - run: bash scripts/check.sh
