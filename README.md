@@ -21,8 +21,8 @@ result is cropped to the part that matched and lit there, so you can read the an
 
 ## Try it on Android
 
-Open the latest successful run of the [Android workflow on `main`](../../actions/workflows/android.yml?query=branch%3Amain+is%3Asuccess), download
-`screenshelf-android-phone`, unzip it, and open the APK on your phone. Your phone will ask you to allow installing from
+Open the latest successful run of the [Android workflow on `main`](../../actions/workflows/android.yml?query=branch%3Amain+is%3Asuccess) that
+built the app (a night with nothing new has no download), download `screenshelf-android-phone`, unzip it, and open the APK on your phone. Your phone will ask you to allow installing from
 that source. These builds are signed with a public test key: fine for trying out, not for a store.
 
 ## Develop
