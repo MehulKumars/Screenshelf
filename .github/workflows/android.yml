@@ -15,9 +15,10 @@ on:
 permissions:
   contents: read
 
+# A newer run replaces an older one on a branch. Runs on main always finish.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   changed:

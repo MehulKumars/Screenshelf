@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
+# A newer run replaces an older one on a branch. Runs on main always finish.
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
