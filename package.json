@@ -60,10 +60,10 @@
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "@types/react": "~19.2.0",
     "babel-preset-expo": "~58.0.31",
-    "eslint": "^9.0.0",
+    "eslint": "^10.17.0",
     "eslint-config-expo": "~58.0.4",
     "typescript": "~5.9.0",
-    "vitest": "^4.0.0"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "react-native-svg": {
