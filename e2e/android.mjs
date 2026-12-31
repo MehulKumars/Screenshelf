@@ -134,7 +134,16 @@ function whatHappened() {
 
 // --- Set up ----------------------------------------------------------------------------------------------------
 
-adb("root");
+// Just after it starts, an emulator can drop its connection for a few seconds. Wait for it, for two minutes at most.
+for (const giveUp = Date.now() + 120_000; ; await sleep(2000)) {
+  try {
+    adb("root");
+    break;
+  } catch (error) {
+    if (Date.now() > giveUp) throw error;
+    console.log(`The phone is not ready yet: ${String(error.stderr).trim()}`);
+  }
+}
 adb("wait-for-device");
 for (const s of ["window_animation_scale", "transition_animation_scale", "animator_duration_scale"]) sh(`settings put global ${s} 0`);
 sh("settings put global hide_error_dialogs 1"); // A slow launcher on a busy machine should not cover the app.
