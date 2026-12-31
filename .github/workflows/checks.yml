@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
+# A newer run replaces an older one on a branch. Runs on main always finish.
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -18,9 +19,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # A pull request is checked out as a merge, and its first parent is main
+          persist-credentials: false
+      # A pull request that only changes documentation has nothing to test. The job still passes, in seconds.
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          tests=run
+          if [[ "$EVENT" == pull_request ]]; then tests=$(bash scripts/changed.sh 'HEAD^1'); fi
+          echo "Tests: $tests"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+      - if: steps.look.outputs.tests != 'skip'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: bash scripts/check.sh
+      - if: steps.look.outputs.tests != 'skip'
+        run: bash scripts/check.sh

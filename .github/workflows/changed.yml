@@ -3,6 +3,11 @@ name: Changed
 
 on:
   workflow_call:
+    inputs:
+      phone:
+        description: android or ios
+        required: true
+        type: string
     outputs:
       run:
         value: ${{ jobs.look.outputs.run }}
@@ -17,14 +22,20 @@ jobs:
     outputs:
       run: ${{ steps.look.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: look
         env:
           EVENT: ${{ github.event_name }}
+          PHONE: ${{ inputs.phone }}
         run: |
-          # Words and demo pictures do not change the app.
-          new=$(git log --since="25 hours ago" --oneline -- . ':!docs' ':!demo' ':!*.md')
-          echo "${new:-Nothing new since yesterday}"
-          if [ "$EVENT" != schedule ] || [ -n "$new" ]; then echo run=true; else echo run=false; fi >> "$GITHUB_OUTPUT"
+          run=true
+          if [ "$EVENT" = schedule ]; then
+            # main as it was a day ago, along main's own line: a branch merged today counts however old its commits are.
+            before=$(git rev-list -1 --first-parent --before="25 hours ago" HEAD)
+            if [ -n "$before" ] && [ "$(bash scripts/changed.sh "$before" "$PHONE")" = skip ]; then run=false; fi
+          fi
+          echo "Test the $PHONE app: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
